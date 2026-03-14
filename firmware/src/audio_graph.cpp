@@ -1,7 +1,7 @@
 #include "audio_graph.h"
 
 // ===========================================================================
-// POOL VOICE AUDIO OBJECTS (32 voices x 13 objects = 416 objects)
+// POOL VOICE AUDIO OBJECTS (POOL_VOICE_COUNT voices x 13 objects each)
 // ===========================================================================
 AudioSynthWaveformModulated pool_osc1[POOL_VOICE_COUNT];
 AudioSynthWaveformModulated pool_osc2[POOL_VOICE_COUNT];
@@ -18,8 +18,8 @@ AudioEffectEnvelope         pool_vib_dc_env[POOL_VOICE_COUNT];
 AudioEffectMultiply         pool_tremolo[POOL_VOICE_COUNT];
 
 // Pool mixer tree
-AudioMixer4 pool_sub_mix[8];
-AudioMixer4 pool_mid_mix[2];
+AudioMixer4 pool_sub_mix[POOL_SUB_MIX_COUNT];
+AudioMixer4 pool_mid_mix[POOL_MID_MIX_COUNT];
 AudioMixer4 pool_final_mix;
 
 // Voice struct array
@@ -220,178 +220,77 @@ AudioMixer4* string_mixer_array[3] = {&string_mix_1, &string_mix_2, &string_mix_
 AudioMixer4* transient_mixer_array[3] = {&transient_mix_1, &transient_mix_2, &transient_mix_3};
 
 // ===========================================================================
-// AUDIO CONNECTIONS — POOL VOICES (per-voice internal routing)
+// AUDIO CONNECTIONS — POOL VOICES (dynamically created via placement new)
 // ===========================================================================
-// For each pool voice i:
-//   chords_vibrato_lfo -> pool_vib_lfo_env[i]
-//   chords_vibrato_dc  -> pool_vib_dc_env[i]
-//   pool_vib_lfo_env[i] -> pool_vibrato_mixer[i] input 0
-//   pool_vib_dc_env[i]  -> pool_vibrato_mixer[i] input 1
-//   pool_freq_dc[i]     -> pool_vibrato_mixer[i] input 2
-//   pool_vibrato_mixer[i] -> pool_osc1[i] modulation
-//   pool_vibrato_mixer[i] -> pool_osc2[i] modulation
-//   pool_vibrato_mixer[i] -> pool_osc3[i] modulation
-//   pool_osc1[i] -> pool_osc_mixer[i] input 0
-//   pool_osc2[i] -> pool_osc_mixer[i] input 1
-//   pool_osc3[i] -> pool_osc_mixer[i] input 2
-//   pool_noise[i] -> pool_osc_mixer[i] input 3
-//   pool_osc_mixer[i] -> pool_filter[i] input 0
-//   chords_filter_lfo -> pool_filter_env[i]
-//   pool_filter_env[i] -> pool_filter[i] input 1
-//   pool_filter[i] output 0 -> pool_tremolo[i] input 0
-//   chords_tremolo_lfo -> pool_amp_env[i]
-//   pool_amp_env[i] -> pool_tremolo[i] input 1
-//   pool_tremolo[i] -> pool_sub_mix[i/4] input (i%4)
+// All pool voice connections are created at runtime in audio_graph_init_pool_connections().
+// This allows POOL_VOICE_COUNT to be changed in config.h without editing connection lists.
+//
+// Per voice (19 connections):
+//   4 shared LFO fan-outs: vibrato_lfo, vibrato_dc, tremolo_lfo, filter_lfo -> per-voice envs
+//   14 internal: vibrato mixer, osc routing, filter, tremolo
+//   1 voice-to-submix: tremolo -> sub_mix[i/4] input i%4
+// Mixer tree: POOL_SUB_MIX_COUNT + POOL_MID_MIX_COUNT connections
 
-// We use a macro to generate 14 connections per voice (448 total + 128 shared LFO fan-out = 576)
-// However, AudioConnection must be global objects. We define arrays.
+// Connection count formula:
+//   19 * POOL_VOICE_COUNT + POOL_SUB_MIX_COUNT + POOL_MID_MIX_COUNT
+constexpr int POOL_CONN_COUNT = 19 * POOL_VOICE_COUNT + POOL_SUB_MIX_COUNT + POOL_MID_MIX_COUNT;
 
-// Shared LFO -> per-voice envelope connections (4 arrays of 32)
-AudioConnection pc_vib_lfo_to_env[POOL_VOICE_COUNT] = {
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[0], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[1], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[2], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[3], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[4], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[5], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[6], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[7], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[8], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[9], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[10], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[11], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[12], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[13], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[14], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[15], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[16], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[17], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[18], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[19], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[20], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[21], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[22], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[23], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[24], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[25], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[26], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[27], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[28], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[29], 0},
-    {chords_vibrato_lfo, 0, pool_vib_lfo_env[30], 0}, {chords_vibrato_lfo, 0, pool_vib_lfo_env[31], 0}
-};
+// Raw memory buffer for placement-new constructed AudioConnections.
+// These live for the entire program lifetime (never destroyed).
+alignas(AudioConnection) static uint8_t pool_conn_memory[sizeof(AudioConnection) * POOL_CONN_COUNT];
+static int pool_conn_idx = 0;
 
-AudioConnection pc_vib_dc_to_env[POOL_VOICE_COUNT] = {
-    {chords_vibrato_dc, 0, pool_vib_dc_env[0], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[1], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[2], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[3], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[4], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[5], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[6], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[7], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[8], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[9], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[10], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[11], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[12], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[13], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[14], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[15], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[16], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[17], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[18], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[19], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[20], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[21], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[22], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[23], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[24], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[25], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[26], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[27], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[28], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[29], 0},
-    {chords_vibrato_dc, 0, pool_vib_dc_env[30], 0}, {chords_vibrato_dc, 0, pool_vib_dc_env[31], 0}
-};
+// Placement-new helper: constructs one AudioConnection in the pre-allocated buffer.
+static AudioConnection* make_conn(AudioStream& src, uint8_t srcOut,
+                                   AudioStream& dst, uint8_t dstIn) {
+    void* slot = &pool_conn_memory[pool_conn_idx * sizeof(AudioConnection)];
+    pool_conn_idx++;
+    return new (slot) AudioConnection(src, srcOut, dst, dstIn);
+}
 
-AudioConnection pc_tremolo_lfo_to_env[POOL_VOICE_COUNT] = {
-    {chords_tremolo_lfo, 0, pool_amp_env[0], 0}, {chords_tremolo_lfo, 0, pool_amp_env[1], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[2], 0}, {chords_tremolo_lfo, 0, pool_amp_env[3], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[4], 0}, {chords_tremolo_lfo, 0, pool_amp_env[5], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[6], 0}, {chords_tremolo_lfo, 0, pool_amp_env[7], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[8], 0}, {chords_tremolo_lfo, 0, pool_amp_env[9], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[10], 0}, {chords_tremolo_lfo, 0, pool_amp_env[11], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[12], 0}, {chords_tremolo_lfo, 0, pool_amp_env[13], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[14], 0}, {chords_tremolo_lfo, 0, pool_amp_env[15], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[16], 0}, {chords_tremolo_lfo, 0, pool_amp_env[17], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[18], 0}, {chords_tremolo_lfo, 0, pool_amp_env[19], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[20], 0}, {chords_tremolo_lfo, 0, pool_amp_env[21], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[22], 0}, {chords_tremolo_lfo, 0, pool_amp_env[23], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[24], 0}, {chords_tremolo_lfo, 0, pool_amp_env[25], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[26], 0}, {chords_tremolo_lfo, 0, pool_amp_env[27], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[28], 0}, {chords_tremolo_lfo, 0, pool_amp_env[29], 0},
-    {chords_tremolo_lfo, 0, pool_amp_env[30], 0}, {chords_tremolo_lfo, 0, pool_amp_env[31], 0}
-};
+void audio_graph_init_pool_connections() {
+    pool_conn_idx = 0;
 
-AudioConnection pc_filter_lfo_to_env[POOL_VOICE_COUNT] = {
-    {chords_filter_lfo, 0, pool_filter_env[0], 0}, {chords_filter_lfo, 0, pool_filter_env[1], 0},
-    {chords_filter_lfo, 0, pool_filter_env[2], 0}, {chords_filter_lfo, 0, pool_filter_env[3], 0},
-    {chords_filter_lfo, 0, pool_filter_env[4], 0}, {chords_filter_lfo, 0, pool_filter_env[5], 0},
-    {chords_filter_lfo, 0, pool_filter_env[6], 0}, {chords_filter_lfo, 0, pool_filter_env[7], 0},
-    {chords_filter_lfo, 0, pool_filter_env[8], 0}, {chords_filter_lfo, 0, pool_filter_env[9], 0},
-    {chords_filter_lfo, 0, pool_filter_env[10], 0}, {chords_filter_lfo, 0, pool_filter_env[11], 0},
-    {chords_filter_lfo, 0, pool_filter_env[12], 0}, {chords_filter_lfo, 0, pool_filter_env[13], 0},
-    {chords_filter_lfo, 0, pool_filter_env[14], 0}, {chords_filter_lfo, 0, pool_filter_env[15], 0},
-    {chords_filter_lfo, 0, pool_filter_env[16], 0}, {chords_filter_lfo, 0, pool_filter_env[17], 0},
-    {chords_filter_lfo, 0, pool_filter_env[18], 0}, {chords_filter_lfo, 0, pool_filter_env[19], 0},
-    {chords_filter_lfo, 0, pool_filter_env[20], 0}, {chords_filter_lfo, 0, pool_filter_env[21], 0},
-    {chords_filter_lfo, 0, pool_filter_env[22], 0}, {chords_filter_lfo, 0, pool_filter_env[23], 0},
-    {chords_filter_lfo, 0, pool_filter_env[24], 0}, {chords_filter_lfo, 0, pool_filter_env[25], 0},
-    {chords_filter_lfo, 0, pool_filter_env[26], 0}, {chords_filter_lfo, 0, pool_filter_env[27], 0},
-    {chords_filter_lfo, 0, pool_filter_env[28], 0}, {chords_filter_lfo, 0, pool_filter_env[29], 0},
-    {chords_filter_lfo, 0, pool_filter_env[30], 0}, {chords_filter_lfo, 0, pool_filter_env[31], 0}
-};
+    for (int i = 0; i < POOL_VOICE_COUNT; i++) {
+        // --- Shared LFO fan-outs (4 per voice) ---
+        make_conn(chords_vibrato_lfo, 0, pool_vib_lfo_env[i], 0);
+        make_conn(chords_vibrato_dc,  0, pool_vib_dc_env[i],  0);
+        make_conn(chords_tremolo_lfo, 0, pool_amp_env[i],     0);
+        make_conn(chords_filter_lfo,  0, pool_filter_env[i],  0);
 
-// Per-voice internal connections: use a macro to avoid 448 lines of handwritten connections
-// Each voice has 14 internal connections
-#define POOL_VOICE_CONNECTIONS(i) \
-    {pool_vib_lfo_env[i], 0, pool_vibrato_mixer[i], 0}, \
-    {pool_vib_dc_env[i],  0, pool_vibrato_mixer[i], 1}, \
-    {pool_freq_dc[i],     0, pool_vibrato_mixer[i], 2}, \
-    {pool_vibrato_mixer[i], 0, pool_osc1[i], 0}, \
-    {pool_vibrato_mixer[i], 0, pool_osc2[i], 0}, \
-    {pool_vibrato_mixer[i], 0, pool_osc3[i], 0}, \
-    {pool_osc1[i],   0, pool_osc_mixer[i], 0}, \
-    {pool_osc2[i],   0, pool_osc_mixer[i], 1}, \
-    {pool_osc3[i],   0, pool_osc_mixer[i], 2}, \
-    {pool_noise[i],  0, pool_osc_mixer[i], 3}, \
-    {pool_osc_mixer[i], 0, pool_filter[i], 0}, \
-    {pool_filter_env[i], 0, pool_filter[i], 1}, \
-    {pool_filter[i],  0, pool_tremolo[i], 0}, \
-    {pool_amp_env[i], 0, pool_tremolo[i], 1}
+        // --- Per-voice internal routing (14 per voice) ---
+        // Vibrato mixer inputs
+        make_conn(pool_vib_lfo_env[i], 0, pool_vibrato_mixer[i], 0);
+        make_conn(pool_vib_dc_env[i],  0, pool_vibrato_mixer[i], 1);
+        make_conn(pool_freq_dc[i],     0, pool_vibrato_mixer[i], 2);
+        // Vibrato mixer -> oscillators (frequency modulation)
+        make_conn(pool_vibrato_mixer[i], 0, pool_osc1[i], 0);
+        make_conn(pool_vibrato_mixer[i], 0, pool_osc2[i], 0);
+        make_conn(pool_vibrato_mixer[i], 0, pool_osc3[i], 0);
+        // Oscillators + noise -> osc mixer
+        make_conn(pool_osc1[i],  0, pool_osc_mixer[i], 0);
+        make_conn(pool_osc2[i],  0, pool_osc_mixer[i], 1);
+        make_conn(pool_osc3[i],  0, pool_osc_mixer[i], 2);
+        make_conn(pool_noise[i], 0, pool_osc_mixer[i], 3);
+        // Osc mixer -> filter, filter envelope -> filter
+        make_conn(pool_osc_mixer[i],  0, pool_filter[i], 0);
+        make_conn(pool_filter_env[i], 0, pool_filter[i], 1);
+        // Filter -> tremolo (amplitude modulation)
+        make_conn(pool_filter[i],  0, pool_tremolo[i], 0);
+        make_conn(pool_amp_env[i], 0, pool_tremolo[i], 1);
 
-AudioConnection pc_voice_internal[POOL_VOICE_COUNT * 14] = {
-    POOL_VOICE_CONNECTIONS(0),  POOL_VOICE_CONNECTIONS(1),
-    POOL_VOICE_CONNECTIONS(2),  POOL_VOICE_CONNECTIONS(3),
-    POOL_VOICE_CONNECTIONS(4),  POOL_VOICE_CONNECTIONS(5),
-    POOL_VOICE_CONNECTIONS(6),  POOL_VOICE_CONNECTIONS(7),
-    POOL_VOICE_CONNECTIONS(8),  POOL_VOICE_CONNECTIONS(9),
-    POOL_VOICE_CONNECTIONS(10), POOL_VOICE_CONNECTIONS(11),
-    POOL_VOICE_CONNECTIONS(12), POOL_VOICE_CONNECTIONS(13),
-    POOL_VOICE_CONNECTIONS(14), POOL_VOICE_CONNECTIONS(15),
-    POOL_VOICE_CONNECTIONS(16), POOL_VOICE_CONNECTIONS(17),
-    POOL_VOICE_CONNECTIONS(18), POOL_VOICE_CONNECTIONS(19),
-    POOL_VOICE_CONNECTIONS(20), POOL_VOICE_CONNECTIONS(21),
-    POOL_VOICE_CONNECTIONS(22), POOL_VOICE_CONNECTIONS(23),
-    POOL_VOICE_CONNECTIONS(24), POOL_VOICE_CONNECTIONS(25),
-    POOL_VOICE_CONNECTIONS(26), POOL_VOICE_CONNECTIONS(27),
-    POOL_VOICE_CONNECTIONS(28), POOL_VOICE_CONNECTIONS(29),
-    POOL_VOICE_CONNECTIONS(30), POOL_VOICE_CONNECTIONS(31)
-};
+        // --- Voice output -> sub_mix (1 per voice) ---
+        make_conn(pool_tremolo[i], 0, pool_sub_mix[i / 4], i % 4);
+    }
 
-// Pool tremolo outputs -> sub_mix inputs (32 connections)
-// voices 0-3 -> sub_mix[0], voices 4-7 -> sub_mix[1], etc.
-AudioConnection pc_voice_to_submix[POOL_VOICE_COUNT] = {
-    {pool_tremolo[0],  0, pool_sub_mix[0], 0}, {pool_tremolo[1],  0, pool_sub_mix[0], 1},
-    {pool_tremolo[2],  0, pool_sub_mix[0], 2}, {pool_tremolo[3],  0, pool_sub_mix[0], 3},
-    {pool_tremolo[4],  0, pool_sub_mix[1], 0}, {pool_tremolo[5],  0, pool_sub_mix[1], 1},
-    {pool_tremolo[6],  0, pool_sub_mix[1], 2}, {pool_tremolo[7],  0, pool_sub_mix[1], 3},
-    {pool_tremolo[8],  0, pool_sub_mix[2], 0}, {pool_tremolo[9],  0, pool_sub_mix[2], 1},
-    {pool_tremolo[10], 0, pool_sub_mix[2], 2}, {pool_tremolo[11], 0, pool_sub_mix[2], 3},
-    {pool_tremolo[12], 0, pool_sub_mix[3], 0}, {pool_tremolo[13], 0, pool_sub_mix[3], 1},
-    {pool_tremolo[14], 0, pool_sub_mix[3], 2}, {pool_tremolo[15], 0, pool_sub_mix[3], 3},
-    {pool_tremolo[16], 0, pool_sub_mix[4], 0}, {pool_tremolo[17], 0, pool_sub_mix[4], 1},
-    {pool_tremolo[18], 0, pool_sub_mix[4], 2}, {pool_tremolo[19], 0, pool_sub_mix[4], 3},
-    {pool_tremolo[20], 0, pool_sub_mix[5], 0}, {pool_tremolo[21], 0, pool_sub_mix[5], 1},
-    {pool_tremolo[22], 0, pool_sub_mix[5], 2}, {pool_tremolo[23], 0, pool_sub_mix[5], 3},
-    {pool_tremolo[24], 0, pool_sub_mix[6], 0}, {pool_tremolo[25], 0, pool_sub_mix[6], 1},
-    {pool_tremolo[26], 0, pool_sub_mix[6], 2}, {pool_tremolo[27], 0, pool_sub_mix[6], 3},
-    {pool_tremolo[28], 0, pool_sub_mix[7], 0}, {pool_tremolo[29], 0, pool_sub_mix[7], 1},
-    {pool_tremolo[30], 0, pool_sub_mix[7], 2}, {pool_tremolo[31], 0, pool_sub_mix[7], 3}
-};
-
-// Sub_mix -> mid_mix -> final_mix (11 connections)
-AudioConnection pc_submix_to_midmix[8] = {
-    {pool_sub_mix[0], 0, pool_mid_mix[0], 0}, {pool_sub_mix[1], 0, pool_mid_mix[0], 1},
-    {pool_sub_mix[2], 0, pool_mid_mix[0], 2}, {pool_sub_mix[3], 0, pool_mid_mix[0], 3},
-    {pool_sub_mix[4], 0, pool_mid_mix[1], 0}, {pool_sub_mix[5], 0, pool_mid_mix[1], 1},
-    {pool_sub_mix[6], 0, pool_mid_mix[1], 2}, {pool_sub_mix[7], 0, pool_mid_mix[1], 3}
-};
-AudioConnection pc_midmix_to_final[2] = {
-    {pool_mid_mix[0], 0, pool_final_mix, 0},
-    {pool_mid_mix[1], 0, pool_final_mix, 1}
-};
+    // --- Mixer tree: sub_mix -> mid_mix -> final_mix ---
+    for (int i = 0; i < POOL_SUB_MIX_COUNT; i++) {
+        make_conn(pool_sub_mix[i], 0, pool_mid_mix[i / 4], i % 4);
+    }
+    for (int i = 0; i < POOL_MID_MIX_COUNT; i++) {
+        make_conn(pool_mid_mix[i], 0, pool_final_mix, i);
+    }
+}
 
 // ===========================================================================
 // AUDIO CONNECTIONS — POOL EFFECTS CHAIN

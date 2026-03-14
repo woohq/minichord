@@ -7,7 +7,7 @@
 #include "effect_platervbstereo.h"
 
 // ===========================================================================
-// POOL VOICES (32 voices, each with 13 audio objects)
+// POOL VOICES (POOL_VOICE_COUNT voices, each with 13 audio objects)
 // ===========================================================================
 extern AudioSynthWaveformModulated pool_osc1[POOL_VOICE_COUNT];
 extern AudioSynthWaveformModulated pool_osc2[POOL_VOICE_COUNT];
@@ -23,16 +23,18 @@ extern AudioEffectEnvelope         pool_vib_lfo_env[POOL_VOICE_COUNT];
 extern AudioEffectEnvelope         pool_vib_dc_env[POOL_VOICE_COUNT];
 extern AudioEffectMultiply         pool_tremolo[POOL_VOICE_COUNT];
 
-// Pool mixer tree: 32 voices -> 8 sub_mix -> 2 mid_mix -> 1 final_mix
-extern AudioMixer4 pool_sub_mix[8];
-extern AudioMixer4 pool_mid_mix[2];
+// Pool mixer tree: N voices -> N/4 sub_mix -> ceil(N/16) mid_mix -> 1 final_mix
+constexpr uint8_t POOL_SUB_MIX_COUNT = (POOL_VOICE_COUNT + 3) / 4;  // 6 for 24 voices
+constexpr uint8_t POOL_MID_MIX_COUNT = (POOL_SUB_MIX_COUNT + 3) / 4; // 2 for 6 sub-mixes
+extern AudioMixer4 pool_sub_mix[POOL_SUB_MIX_COUNT];
+extern AudioMixer4 pool_mid_mix[POOL_MID_MIX_COUNT];
 extern AudioMixer4 pool_final_mix;
 
 // Voice struct array
 extern Voice voices[POOL_VOICE_COUNT];
 
 // ===========================================================================
-// SHARED LFOs (fan out to all 32 pool voices)
+// SHARED LFOs (fan out to all pool voices)
 // ===========================================================================
 extern AudioSynthWaveform    chords_vibrato_lfo;
 extern AudioSynthWaveformDc  chords_vibrato_dc;
@@ -214,6 +216,11 @@ extern AudioMixer4*                 transient_mixer_array[3];
 // ===========================================================================
 // INITIALIZATION
 // ===========================================================================
-void audio_graph_init_voices();  // Populate Voice struct pointers
+/// Create all pool voice AudioConnections via placement new.
+/// MUST be called once in setup() BEFORE AudioMemory().
+void audio_graph_init_pool_connections();
+
+/// Populate Voice struct pointers from the pool arrays.
+void audio_graph_init_voices();
 
 #endif // AUDIO_GRAPH_H
