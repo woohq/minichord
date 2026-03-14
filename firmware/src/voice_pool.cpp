@@ -22,15 +22,17 @@ static const int8_t waveform_lut[12] = {
 void VoicePool::init() {
     audio_graph_init_voices();
 
-    // Set default gains on mixer tree
+    // Set mixer tree gains to unity — voices are mixed at full level.
+    // Volume control happens at the effects chain (chords_gain), not the mixer tree.
+    // Original firmware used chord_voice_mixer.gain(N, ~1.0) per voice.
     for (uint8_t i = 0; i < SUB_MIX_COUNT; i++) {
         for (uint8_t ch = 0; ch < 4; ch++) {
-            pool_sub_mix[i].gain(ch, 0.25f);  // 4 voices per sub_mix
+            pool_sub_mix[i].gain(ch, 1.0f);
         }
     }
     for (uint8_t i = 0; i < MID_MIX_COUNT; i++) {
         for (uint8_t ch = 0; ch < 4; ch++) {
-            pool_mid_mix[i].gain(ch, 0.25f);  // 4 sub_mixes per mid_mix
+            pool_mid_mix[i].gain(ch, 1.0f);
         }
     }
     pool_final_mix.gain(0, 1.0f);
