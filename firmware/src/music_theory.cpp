@@ -189,3 +189,63 @@ float harp_note_to_freq(uint8_t note, uint8_t octave_change, uint8_t transpose) 
 float harp_transient_freq(uint8_t note, uint8_t transpose, int8_t transient_level) {
     return 64.0f * C_FREQUENCY / 4.0f * powf(2, ((note + transpose) % 12 + transient_level) / 12.0f);
 }
+
+// ---------------------------------------------------------------------------
+// Bass / Lead mode — single-note calculation
+// ---------------------------------------------------------------------------
+//
+// In bass/lead modes every button triggers an independent note (not a chord).
+// The 21 note buttons form a 7×3 grid:
+//   column = (button_id - 1) / 3   → 0-6  (B, E, A, D, G, C, F — circle of 5ths)
+//   row    = (button_id - 1) % 3   → 0 (low), 1 (mid), 2 (high)
+//
+// Steps:
+//   1. Look up the semitone value for this column from base_notes[].
+//   2. Apply key-signature sharps/flats (same logic as get_root_button).
+//   3. Place the note in the correct octave: row gives +0/+1/+2 octaves
+//      relative to a reference octave.
+//   4. Apply the sharp modifier (+1 semitone if held).
+//   5. Apply octave_offset (negative for bass, positive for lead).
+//   6. Return a MIDI note number (clamped 0-127).
+//
+uint8_t calculate_note_bass_lead(uint8_t column, uint8_t row, uint8_t key,
+                                  bool sharp, int8_t octave_offset) {
+    // --- 1. Base semitone for this column (relative to C) ---
+    int8_t semitone = base_notes[column];  // 0-11
+
+    // --- 2. Apply key signature accidentals ---
+    int8_t num_accidentals = key_signatures[key];
+    if (key <= KEY_SIG_B) {
+        // Sharp key
+        for (int i = 0; i < num_accidentals; i++) {
+            if (static_cast<int8_t>(column) == sharp_notes[num_accidentals - 1][i]) {
+                semitone += 1;
+            }
+        }
+    } else {
+        // Flat key
+        for (int i = 0; i < num_accidentals; i++) {
+            if (static_cast<int8_t>(column) == flat_notes[num_accidentals - 1][i]) {
+                semitone -= 1;
+            }
+        }
+    }
+
+    // --- 3. Sharp modifier ---
+    if (sharp) {
+        semitone += 1;
+    }
+
+    // --- 4. Octave placement ---
+    // Reference octave 3 (MIDI C3 = 48) aligns with the synth default.
+    // row 0 = base octave, row 1 = +1 octave, row 2 = +2 octaves.
+    // octave_offset shifts the entire range (e.g. -2 for bass ≈ octave 1-3).
+    int16_t midi_note = static_cast<int16_t>(semitone)
+                      + 12 * (3 + row + octave_offset);
+
+    // --- 5. Clamp to valid MIDI range ---
+    if (midi_note < 0)   midi_note = 0;
+    if (midi_note > 127) midi_note = 127;
+
+    return static_cast<uint8_t>(midi_note);
+}

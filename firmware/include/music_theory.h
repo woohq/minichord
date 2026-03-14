@@ -57,4 +57,13 @@ float note_to_freq(uint8_t note, uint8_t octave_change, uint8_t transpose);
 float harp_note_to_freq(uint8_t note, uint8_t octave_change, uint8_t transpose);
 float harp_transient_freq(uint8_t note, uint8_t transpose, int8_t transient_level);
 
+// Bass / Lead mode: compute a MIDI note number for a single button press.
+//   column      — 0-6 (hardware order: B, E, A, D, G, C, F)
+//   row         — 0-2 (low, mid, high octave)
+//   key         — key signature index (KeySig enum)
+//   sharp       — true if sharp modifier button held
+//   octave_offset — signed offset from the default synth octave (e.g. -2 for bass)
+uint8_t calculate_note_bass_lead(uint8_t column, uint8_t row, uint8_t key,
+                                  bool sharp, int8_t octave_offset);
+
 #endif // MUSIC_THEORY_H

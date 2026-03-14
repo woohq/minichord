@@ -158,3 +158,123 @@ const int16_t* PresetManager::get_default_preset(uint8_t index) {
     if (index >= PRESET_NUMBER) return nullptr;
     return default_bank_sysex_parameters[index];
 }
+
+// ===========================================================================
+// Per-mode preset support
+// ===========================================================================
+// File naming convention:
+//   Synth: a.txt - l.txt (legacy, unchanged)
+//   Drum:  d00.dat - d11.dat
+//   Bass:  b00.dat - b11.dat
+//   Lead:  l00.dat - l11.dat
+
+void PresetManager::get_mode_preset_filename(Mode mode, uint8_t index, char* buf, uint8_t buf_size) {
+    if (index >= PRESET_NUMBER || buf_size < 9) {
+        buf[0] = '\0';
+        return;
+    }
+    char prefix;
+    switch (mode) {
+        case Mode::DRUM: prefix = 'd'; break;
+        case Mode::BASS: prefix = 'b'; break;
+        case Mode::LEAD: prefix = 'l'; break;
+        case Mode::SYNTH:
+            // Synth uses legacy naming — caller should use load_config/save_config instead
+            prefix = 's';
+            break;
+        default:
+            buf[0] = '\0';
+            return;
+    }
+    snprintf(buf, buf_size, "%c%02d.dat", prefix, index);
+}
+
+void PresetManager::save_mode_preset(Mode mode, uint8_t index, const int16_t* params) {
+    if (index >= PRESET_NUMBER || !params) return;
+
+    // For synth mode, use legacy save_config
+    if (mode == Mode::SYNTH) {
+        memcpy(current_sysex_parameters_, params, PARAMETER_SIZE * sizeof(int16_t));
+        save_config(index, false);
+        return;
+    }
+
+    char filename[12];
+    get_mode_preset_filename(mode, index, filename, sizeof(filename));
+    if (filename[0] == '\0') return;
+
+    digitalWrite(_MUTE_PIN, LOW);
+    AudioNoInterrupts();
+
+    fs_.remove(filename);
+    File dataFile = fs_.open(filename, FILE_WRITE);
+    if (dataFile) {
+        // Write as binary for efficiency (new mode presets use binary format)
+        dataFile.write((const uint8_t*)params, PARAMETER_SIZE * sizeof(int16_t));
+        Serial.print("Saved mode preset: ");
+        Serial.println(filename);
+        dataFile.close();
+    } else {
+        Serial.print("Error saving mode preset: ");
+        Serial.println(filename);
+    }
+
+    mode_bank_numbers_[static_cast<uint8_t>(mode)] = index;
+
+    AudioInterrupts();
+    digitalWrite(_MUTE_PIN, HIGH);
+}
+
+bool PresetManager::load_mode_preset(Mode mode, uint8_t index, int16_t* params_out) {
+    if (index >= PRESET_NUMBER || !params_out) return false;
+
+    // For synth mode, use legacy load_config
+    if (mode == Mode::SYNTH) {
+        load_config(index);
+        memcpy(params_out, current_sysex_parameters_, PARAMETER_SIZE * sizeof(int16_t));
+        return true;
+    }
+
+    char filename[12];
+    get_mode_preset_filename(mode, index, filename, sizeof(filename));
+    if (filename[0] == '\0') return false;
+
+    File entry = fs_.open(filename);
+    if (entry) {
+        size_t bytes_read = entry.read((uint8_t*)params_out, PARAMETER_SIZE * sizeof(int16_t));
+        Serial.print("Loaded mode preset: ");
+        Serial.println(filename);
+        entry.close();
+
+        if (bytes_read == PARAMETER_SIZE * sizeof(int16_t)) {
+            mode_bank_numbers_[static_cast<uint8_t>(mode)] = index;
+            return true;
+        }
+        // File was truncated or corrupt — fall through to factory default
+        Serial.println("Warning: preset file size mismatch, using factory default");
+    }
+
+    // No saved preset found — load factory defaults if available
+    // Factory defaults for each mode are provided by the respective engine modules
+    // via extern PROGMEM arrays. Return false to let the caller load their own defaults.
+    Serial.print("No saved preset for ");
+    Serial.println(filename);
+    return false;
+}
+
+int8_t PresetManager::get_mode_bank(Mode mode) const {
+    uint8_t idx = static_cast<uint8_t>(mode);
+    if (idx >= MODE_COUNT) return 0;
+    if (mode == Mode::SYNTH) return current_bank_number_;
+    return mode_bank_numbers_[idx];
+}
+
+void PresetManager::set_mode_bank(Mode mode, int8_t bank) {
+    uint8_t idx = static_cast<uint8_t>(mode);
+    if (idx >= MODE_COUNT) return;
+    if (mode == Mode::SYNTH) {
+        current_bank_number_ = bank;
+    } else {
+        mode_bank_numbers_[idx] = bank;
+    }
+}

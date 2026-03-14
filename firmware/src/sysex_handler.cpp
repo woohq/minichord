@@ -5,6 +5,7 @@
 #include "preset_manager.h"
 #include "input_handler.h"
 #include "chord_engine.h"
+#include "mode_engine.h"
 #include <Arduino.h>
 
 // Module pointers (set via sysex_handler_init)
@@ -12,30 +13,44 @@ static ChordEngine* g_chord_engine = nullptr;
 static PresetManager* g_preset_manager = nullptr;
 static InputHandler* g_input_handler = nullptr;
 
+// Per-mode engine pointers (set via register_mode_engine)
+static ModeEngine* g_drum_engine = nullptr;
+static ModeEngine* g_bass_engine = nullptr;
+static ModeEngine* g_lead_engine = nullptr;
+
 void sysex_handler_init(ChordEngine* chord, PresetManager* preset, InputHandler* input) {
     g_chord_engine = chord;
     g_preset_manager = preset;
     g_input_handler = input;
 }
 
+void register_mode_engine(Mode mode, ModeEngine* engine) {
+    switch (mode) {
+        case Mode::DRUM: g_drum_engine = engine; break;
+        case Mode::BASS: g_bass_engine = engine; break;
+        case Mode::LEAD: g_lead_engine = engine; break;
+        default: break;
+    }
+}
+
 // Forward declare the chord engine parameter application
 // The chord_engine applies synth-specific params (120-219 range)
 extern void chord_engine_apply_parameter(int address, int value);
 
-void apply_audio_parameter(int address, int value) {
-    if (!g_preset_manager) return;
+// Forward declare per-mode apply_parameter bridge functions (defined in each engine .cpp)
+extern void drum_engine_apply_parameter(int address, int value);
+extern void bass_engine_apply_parameter(int address, int value);
+extern void lead_engine_apply_parameter(int address, int value);
 
-    // For now, all addresses are in the legacy 0-255 range.
-    // Future: if address >= 0x0100, route to mode-specific handlers.
-
+// ---- Legacy parameter dispatch (addresses 0-255) ----
+// Preserves 100% backwards compatibility with existing minicontrol webapp.
+static void apply_legacy_parameter(int address, int value) {
     switch (address) {
         // ---- LED ----
         case 20:
-            // bank_led_hue — handled by chord_engine
             if (g_chord_engine) chord_engine_apply_parameter(address, value);
             break;
         case 32:
-            // led_attenuation — handled by chord_engine
             if (g_chord_engine) chord_engine_apply_parameter(address, value);
             break;
 
@@ -70,7 +85,6 @@ void apply_audio_parameter(int address, int value) {
         case 27: main_reverb.lowpass(value / 100.0f); break;
         case 28: main_reverb.diffusion(value / 100.0f); break;
         case 29: {
-            // Pan — need to reference current params for stereo gain recalc
             if (g_chord_engine) chord_engine_apply_parameter(address, value);
             break;
         }
@@ -132,6 +146,57 @@ void apply_audio_parameter(int address, int value) {
             }
             break;
     }
+}
+
+// ---- Global parameter dispatch (section 0x00, offset 0x00-0xFF) ----
+static void apply_global_parameter(uint8_t offset, int value) {
+    // Global params are the same addresses as legacy 0-39 range,
+    // plus some that fall in other ranges. Route through legacy handler
+    // since the global addresses are a subset of the legacy flat space.
+    apply_legacy_parameter(offset, value);
+}
+
+// ---- Synth/chord parameter dispatch (section 0x01, offset 0x00-0xFF) ----
+static void apply_synth_parameter(uint8_t offset, int value) {
+    // Synth params in the new address space map to legacy addresses 120+offset.
+    // The chord engine's apply_parameter() already handles the full legacy range.
+    if (g_chord_engine) {
+        chord_engine_apply_parameter(120 + offset, value);
+    }
+}
+
+void apply_audio_parameter(int address, int value) {
+    if (!g_preset_manager) return;
+
+    // ---- New 16-bit address space (>= 0x0100) ----
+    if (address >= 0x0100) {
+        uint8_t section = (address >> 8) & 0xFF;
+        uint8_t offset = address & 0xFF;
+
+        switch (section) {
+            case 0x00:
+                apply_global_parameter(offset, value);
+                break;
+            case 0x01:
+                apply_synth_parameter(offset, value);
+                break;
+            case 0x02:
+                if (g_drum_engine) drum_engine_apply_parameter(offset, value);
+                break;
+            case 0x03:
+                if (g_bass_engine) bass_engine_apply_parameter(offset, value);
+                break;
+            case 0x04:
+                if (g_lead_engine) lead_engine_apply_parameter(offset, value);
+                break;
+            default:
+                break;
+        }
+        return;
+    }
+
+    // ---- Legacy flat address space (0-255) — backwards compatible ----
+    apply_legacy_parameter(address, value);
 }
 
 void control_command(uint8_t command, uint8_t parameter) {

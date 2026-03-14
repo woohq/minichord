@@ -11,6 +11,10 @@
 #include "audio_graph.h"
 #include "voice_pool.h"
 #include "chord_engine.h"
+#include "drum_engine.h"
+#include "bass_engine.h"
+#include "lead_engine.h"
+#include "arpeggiator.h"
 #include "input_handler.h"
 #include "preset_manager.h"
 #include "sysex_handler_new.h"
@@ -24,8 +28,25 @@ InputHandler input_handler;
 PresetManager preset_manager;
 VoicePool voice_pool;
 ChordEngine chord_engine(voice_pool, input_handler, preset_manager);
+DrumEngine drum_engine(voice_pool, input_handler, preset_manager);
+BassEngine bass_engine(voice_pool, input_handler, preset_manager);
+LeadEngine lead_engine(voice_pool, input_handler, preset_manager);
 ModeManager mode_manager;
 LEDController led_controller;
+
+// ---- Active Engine Tracking ----
+ModeEngine* current_engine = &chord_engine;
+
+// Helper to get the engine pointer for a given mode
+static ModeEngine* engine_for_mode(Mode m) {
+    switch (m) {
+        case Mode::SYNTH: return &chord_engine;
+        case Mode::DRUM:  return &drum_engine;
+        case Mode::BASS:  return &bass_engine;
+        case Mode::LEAD:  return &lead_engine;
+        default:          return &chord_engine;
+    }
+}
 
 // ---- State ----
 bool sysex_controller_connected = false;
@@ -82,8 +103,10 @@ void processMIDI() {
         }
     }
 
-    // Pass MIDI clock/start/stop to chord engine
-    chord_engine.process_midi_input();
+    // Pass MIDI clock/start/stop to chord engine (only relevant in synth mode)
+    if (mode_manager.get_current_mode() == Mode::SYNTH) {
+        chord_engine.process_midi_input();
+    }
 }
 
 // ---- Setup ----
@@ -100,25 +123,75 @@ void setup() {
     preset_manager.set_apply_callback(apply_audio_parameter);
     preset_manager.init();
 
+    // Register mode engines with sysex handler for per-mode parameter dispatch
+    register_mode_engine(Mode::DRUM, &drum_engine);
+    register_mode_engine(Mode::BASS, &bass_engine);
+    register_mode_engine(Mode::LEAD, &lead_engine);
+
     // Initialize mode manager and LED controller
     mode_manager.init();
     led_controller.init();
 
     // Wire ModeManager callbacks
     mode_manager.on_mode_change([](Mode m) {
+        // Deactivate the old engine
+        current_engine->deactivate();
+
+        // Switch to the new engine
+        current_engine = engine_for_mode(m);
+
+        // Load the new engine's preset from flash (or factory default)
+        uint8_t bank = preset_manager.get_mode_bank(m);
+        if (m == Mode::SYNTH) {
+            preset_manager.load_config(bank);
+        } else {
+            int16_t params[PARAMETER_SIZE];
+            if (preset_manager.load_mode_preset(m, bank, params)) {
+                current_engine->apply_preset(params);
+            }
+            // If load failed, engine uses its compiled-in defaults
+        }
+
+        // Activate the new engine
+        current_engine->activate();
+
+        // Update LEDs
         led_controller.set_mode(m, mode_manager.get_preset_index());
-        // Future: switch active ModeEngine based on mode
     });
     mode_manager.on_state_change([](AppState old_state, AppState new_state) {
         led_controller.set_state(new_state);
     });
     mode_manager.on_pattern_toggle([]() {
-        // Toggle rhythm mode in chord engine
-        chord_engine.handle_hold_button();
+        // Each engine handles rhythm/pattern toggle differently.
+        // ChordEngine: toggle rhythm mode via handle_hold_button()
+        // DrumEngine: toggle pattern playback
+        // BassEngine/LeadEngine: toggle arpeggiator
+        Mode m = mode_manager.get_current_mode();
+        switch (m) {
+            case Mode::SYNTH:
+                chord_engine.handle_hold_button();
+                break;
+            case Mode::DRUM:
+                // DrumEngine handles pattern toggle via on_rhythm_tick
+                // For now, call the same interface — the engine decides behavior
+                break;
+            case Mode::BASS:
+                bass_engine.toggle_arp();
+                break;
+            case Mode::LEAD:
+                lead_engine.toggle_arp();
+                break;
+        }
     });
     mode_manager.on_tap_tempo([](uint16_t bpm) {
-        // Future: update chord engine BPM
-        // chord_engine.set_bpm(bpm);
+        // Future: update current engine BPM
+        (void)bpm;
+    });
+    mode_manager.on_start_recording([]() {
+        // Stub: wire to loop recorder when implemented
+    });
+    mode_manager.on_stop_recording([]() {
+        // Stub: wire to loop recorder when implemented
     });
     mode_manager.on_show_undo_warning([](bool active) {
         led_controller.show_undo_warning(active);
@@ -239,30 +312,68 @@ void loop() {
                                     any_note);
     }
 
-    // Handle hold button (rhythm/continuous mode)
-    chord_engine.handle_hold_button();
+    // Handle hold button (rhythm/continuous mode) — only for synth mode
+    // Other modes handle pattern/arp toggle via mode_manager callbacks
+    if (mode_manager.get_current_mode() == Mode::SYNTH) {
+        chord_engine.handle_hold_button();
+    }
 
     // Handle preset changes
-    if (input_handler.get_up_transition() > 1) {
-        if (!sysex_controller_connected && flag_save_needed) {
-            preset_manager.save_config(preset_manager.get_current_bank(), false);
+    {
+        Mode cur_mode = mode_manager.get_current_mode();
+
+        if (input_handler.get_up_transition() > 1) {
+            if (!sysex_controller_connected && flag_save_needed) {
+                if (cur_mode == Mode::SYNTH) {
+                    preset_manager.save_config(preset_manager.get_current_bank(), false);
+                }
+                // TODO: save per-mode presets for drum/bass/lead when dirty
+            }
+
+            int8_t cur_bank = preset_manager.get_mode_bank(cur_mode);
+            int8_t next = (cur_bank + 1) % 12;
+
+            if (cur_mode == Mode::SYNTH) {
+                preset_manager.load_config(next);
+                chord_engine.activate();
+                set_led_color(chord_engine.get_led_hue(), 1.0f, 1.0f - chord_engine.get_led_attenuation());
+            } else {
+                preset_manager.set_mode_bank(cur_mode, next);
+                int16_t params[PARAMETER_SIZE];
+                if (preset_manager.load_mode_preset(cur_mode, next, params)) {
+                    current_engine->apply_preset(params);
+                }
+                current_engine->activate();
+            }
+            flag_save_needed = false;
+            led_controller.set_mode(cur_mode, next);
         }
-        int8_t next = (preset_manager.get_current_bank() + 1) % 12;
-        preset_manager.load_config(next);
-        chord_engine.activate();
-        flag_save_needed = false;
-        set_led_color(chord_engine.get_led_hue(), 1.0f, 1.0f - chord_engine.get_led_attenuation());
-    }
-    if (input_handler.get_down_transition() > 1) {
-        if (!sysex_controller_connected && flag_save_needed) {
-            preset_manager.save_config(preset_manager.get_current_bank(), false);
+        if (input_handler.get_down_transition() > 1) {
+            if (!sysex_controller_connected && flag_save_needed) {
+                if (cur_mode == Mode::SYNTH) {
+                    preset_manager.save_config(preset_manager.get_current_bank(), false);
+                }
+            }
+
+            int8_t cur_bank = preset_manager.get_mode_bank(cur_mode);
+            int8_t prev = cur_bank - 1;
+            if (prev < 0) prev = 11;
+
+            if (cur_mode == Mode::SYNTH) {
+                preset_manager.load_config(prev);
+                chord_engine.activate();
+                set_led_color(chord_engine.get_led_hue(), 1.0f, 1.0f - chord_engine.get_led_attenuation());
+            } else {
+                preset_manager.set_mode_bank(cur_mode, prev);
+                int16_t params[PARAMETER_SIZE];
+                if (preset_manager.load_mode_preset(cur_mode, prev, params)) {
+                    current_engine->apply_preset(params);
+                }
+                current_engine->activate();
+            }
+            flag_save_needed = false;
+            led_controller.set_mode(cur_mode, prev);
         }
-        int8_t prev = preset_manager.get_current_bank() - 1;
-        if (prev < 0) prev = 11;
-        preset_manager.load_config(prev);
-        chord_engine.activate();
-        flag_save_needed = false;
-        set_led_color(chord_engine.get_led_hue(), 1.0f, 1.0f - chord_engine.get_led_attenuation());
     }
 
     // Handle potentiometers
@@ -271,8 +382,8 @@ void loop() {
     flag_save_needed |= input_handler.get_harp_pot().update_parameter(alternate);
     flag_save_needed |= input_handler.get_mod_pot().update_parameter(alternate);
 
-    // Update chord engine (handles buttons, chords, harp, rhythm, pending notes)
-    chord_engine.update();
+    // Update the currently active engine
+    current_engine->update();
 
     // Update LED controller (computes color, overlays, pulse animations)
     led_controller.update();
