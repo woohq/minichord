@@ -162,6 +162,7 @@ void setup() {
     Serial.println("Step 7: preset_manager.set_apply_callback + init()"); Serial.flush();
     preset_manager.set_apply_callback(apply_audio_parameter);
     preset_manager.init();
+    // Factory reset removed — presets confirmed working.
     Serial.println("Step 7: DONE"); Serial.flush();
 
     // Step 8: register mode engines

@@ -28,6 +28,9 @@ public:
     // Access default presets (for factory reset)
     static const int16_t* get_default_preset(uint8_t index);
 
+    // Access the filesystem (for factory reset file deletion)
+    LittleFS_Program& get_fs() { return fs_; }
+
     // ---- Per-mode preset support (drum, bass, lead) ----
     // File naming: d00.dat-d11.dat (drum), b00.dat-b11.dat (bass), l00.dat-l11.dat (lead)
     // Synth presets still use legacy a.txt-l.txt naming for backwards compat.

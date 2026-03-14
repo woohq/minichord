@@ -33,6 +33,9 @@ void ChordEngine::allocate_chord_voices() {
             chord_voice_indices_[i] = pool_.allocate(Mode::SYNTH, LAYER_LIVE);
             if (chord_voice_indices_[i] >= 0) {
                 pool_.configure_voice(chord_voice_indices_[i], preset_.get_current_params());
+                // Apply per-voice mixer gain (original cases 131-134)
+                uint8_t vi = chord_voice_indices_[i];
+                pool_sub_mix[vi / 4].gain(vi % 4, voice_gains_[i]);
             }
         }
     }
@@ -766,10 +769,33 @@ void ChordEngine::apply_parameter(int address, int value) {
         case 130:
             for (int i = 0; i < 4; i++) { if (chord_voice_indices_[i] >= 0) pool_osc_mixer[chord_voice_indices_[i]].gain(3, value / 100.0f); }
             break;
-        case 131: case 132: case 133: case 134:
-            // Voice mixer gains — these controlled chord_voice_mixer in original.
-            // Now they don't apply directly since we use pool sub_mix gains.
-            // The pool already handles equal mixing. Preserve as no-op for compat.
+        case 131:
+            voice_gains_[0] = value / 100.0f;
+            if (chord_voice_indices_[0] >= 0) {
+                uint8_t vi = chord_voice_indices_[0];
+                pool_sub_mix[vi / 4].gain(vi % 4, voice_gains_[0]);
+            }
+            break;
+        case 132:
+            voice_gains_[1] = value / 100.0f;
+            if (chord_voice_indices_[1] >= 0) {
+                uint8_t vi = chord_voice_indices_[1];
+                pool_sub_mix[vi / 4].gain(vi % 4, voice_gains_[1]);
+            }
+            break;
+        case 133:
+            voice_gains_[2] = value / 100.0f;
+            if (chord_voice_indices_[2] >= 0) {
+                uint8_t vi = chord_voice_indices_[2];
+                pool_sub_mix[vi / 4].gain(vi % 4, voice_gains_[2]);
+            }
+            break;
+        case 134:
+            voice_gains_[3] = value / 100.0f;
+            if (chord_voice_indices_[3] >= 0) {
+                uint8_t vi = chord_voice_indices_[3];
+                pool_sub_mix[vi / 4].gain(vi % 4, voice_gains_[3]);
+            }
             break;
         case 135: inter_string_delay_ = value * 1000; break;
         case 136: random_delay_ = value * 1000; break;

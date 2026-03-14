@@ -72,6 +72,9 @@ private:
     uint8_t current_applied_chord_notes_[7];
     uint8_t current_harp_notes_[12];
 
+    // Per-voice mixer gains (cases 131-134 in original chord_voice_mixer)
+    float voice_gains_[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+
     // Synthesis parameters (from preset)
     float osc_1_freq_multiplier_ = 1.0f;
     float osc_2_freq_multiplier_ = 1.0f;

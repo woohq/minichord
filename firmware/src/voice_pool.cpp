@@ -55,9 +55,14 @@ void VoicePool::init() {
         pool_osc3[i].frequencyModulation(2);
 
         // Vibrato mixer gains
+        // Channel 0: vibrato LFO (enveloped) — overwritten by param 175
+        // Channel 1: vibrato DC (pitch bend) — set to 0.5, overwritten by param 175
+        // Channel 2: freq DC (glide) — must stay at 1.0 (AudioMixer4 default)
+        //   Original firmware never set channel 2; it relied on the 1.0 default.
+        //   Setting it to 0 breaks glide mode (freq_dc signal gets zeroed out).
         pool_vibrato_mixer[i].gain(0, 0.0f); // LFO
         pool_vibrato_mixer[i].gain(1, 0.5f); // DC pitch bend
-        pool_vibrato_mixer[i].gain(2, 0.0f); // freq DC (set during note_on)
+        // channel 2 left at AudioMixer4 default (1.0) — required for glide
 
         // DC envelope sustain = 0 for pitch bend behavior
         pool_vib_dc_env[i].sustain(0);
@@ -123,6 +128,8 @@ void VoicePool::release(uint8_t voice_index) {
     voices[voice_index].active = false;
     voices[voice_index].midi_note = 0;
     voices[voice_index].velocity = 0;
+    // Reset submix gain to unity so the next user of this slot gets clean gain
+    pool_sub_mix[voice_index / 4].gain(voice_index % 4, 1.0f);
 }
 
 void VoicePool::release_layer(uint8_t layer_id) {
