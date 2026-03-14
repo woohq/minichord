@@ -23,12 +23,12 @@ void VoicePool::init() {
     audio_graph_init_voices();
 
     // Set default gains on mixer tree
-    for (uint8_t i = 0; i < 8; i++) {
+    for (uint8_t i = 0; i < SUB_MIX_COUNT; i++) {
         for (uint8_t ch = 0; ch < 4; ch++) {
             pool_sub_mix[i].gain(ch, 0.25f);  // 4 voices per sub_mix
         }
     }
-    for (uint8_t i = 0; i < 2; i++) {
+    for (uint8_t i = 0; i < MID_MIX_COUNT; i++) {
         for (uint8_t ch = 0; ch < 4; ch++) {
             pool_mid_mix[i].gain(ch, 0.25f);  // 4 sub_mixes per mid_mix
         }

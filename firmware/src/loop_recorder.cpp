@@ -9,9 +9,17 @@
 static LittleFS_Program loop_fs;
 static bool loop_fs_ready = false;
 
+// DMAMEM: Move large loop arrays to OCRAM (DMAMEM) to free DTCM
+DMAMEM static LoopLayer dmamem_layers[MAX_LOOP_LAYERS];
+DMAMEM static LoopEvent dmamem_event_pool[MAX_LOOP_EVENTS];
+
 void LoopRecorder::init(VoicePool* pool, PresetManager* preset_mgr) {
     voice_pool_ = pool;
     preset_mgr_ = preset_mgr;
+
+    // Point to DMAMEM-backed storage
+    layers_ = dmamem_layers;
+    event_pool_ = dmamem_event_pool;
 
     // Initialize layer pointers
     for (uint8_t i = 0; i < MAX_LOOP_LAYERS; i++) {
@@ -19,12 +27,12 @@ void LoopRecorder::init(VoicePool* pool, PresetManager* preset_mgr) {
         layers_[i].event_count = 0;
         layers_[i].max_events = 0;
         layers_[i].primary_mode = Mode::SYNTH;
-        memset(layers_[i].preset_indices, 0, sizeof(layers_[i].preset_indices));
-        memset(layers_[i].preset_snapshots, 0, sizeof(layers_[i].preset_snapshots));
+        memset(layers_[i].preset_indices, 0, MODE_COUNT * sizeof(uint8_t));
+        memset(layers_[i].preset_snapshots, 0, MODE_COUNT * PARAMETER_SIZE * sizeof(int16_t));
     }
 
-    // Zero event pool
-    memset(event_pool_, 0, sizeof(event_pool_));
+    // Zero event pool (use explicit size, not sizeof on pointer)
+    memset(event_pool_, 0, MAX_LOOP_EVENTS * sizeof(LoopEvent));
     memset(playback_cursors_, 0, sizeof(playback_cursors_));
 
     // Mount filesystem for loop storage

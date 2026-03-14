@@ -125,31 +125,70 @@ void processMIDI() {
 // ---- Setup ----
 void setup() {
     Serial.begin(9600);
-    Serial.println("Initialising audio parameters");
-    AudioMemory(1000);
+    delay(200); // Give serial monitor time to connect
+    Serial.println("=== Minichord boot ==="); Serial.flush();
 
-    // Initialize subsystems
+    // Step 1: Create pool voice AudioConnections (MUST be before AudioMemory)
+    Serial.println("Step 1: audio_graph_init_pool_connections()"); Serial.flush();
+    audio_graph_init_pool_connections();
+    Serial.println("Step 1: DONE"); Serial.flush();
+
+    // Step 2: AudioMemory
+    Serial.println("Step 2: AudioMemory(1000)"); Serial.flush();
+    AudioMemory(1000);
+    Serial.println("Step 2: DONE"); Serial.flush();
+
+    // Step 3: sysex handler init
+    Serial.println("Step 3: sysex_handler_init()"); Serial.flush();
     sysex_handler_init(&chord_engine, &preset_manager, &input_handler);
+    Serial.println("Step 3: DONE"); Serial.flush();
+
+    // Step 4: MIDI output init
+    Serial.println("Step 4: midi_output::init()"); Serial.flush();
     midi_output::init();
+    Serial.println("Step 4: DONE"); Serial.flush();
+
+    // Step 5: voice pool init
+    Serial.println("Step 5: voice_pool.init()"); Serial.flush();
     voice_pool.init();
+    Serial.println("Step 5: DONE"); Serial.flush();
+
+    // Step 6: input handler init
+    Serial.println("Step 6: input_handler.init()"); Serial.flush();
     input_handler.init();
+    Serial.println("Step 6: DONE"); Serial.flush();
+
+    // Step 7: preset manager callback + init
+    Serial.println("Step 7: preset_manager.set_apply_callback + init()"); Serial.flush();
     preset_manager.set_apply_callback(apply_audio_parameter);
     preset_manager.init();
+    Serial.println("Step 7: DONE"); Serial.flush();
 
-    // Register mode engines with sysex handler for per-mode parameter dispatch
+    // Step 8: register mode engines
+    Serial.println("Step 8: register_mode_engine() x3"); Serial.flush();
     register_mode_engine(Mode::DRUM, &drum_engine);
     register_mode_engine(Mode::BASS, &bass_engine);
     register_mode_engine(Mode::LEAD, &lead_engine);
+    Serial.println("Step 8: DONE"); Serial.flush();
 
-    // Initialize loop recorder and metronome
+    // Step 9: loop recorder init (layers/events now in DMAMEM)
+    Serial.println("Step 9: loop_recorder.init()"); Serial.flush();
     loop_recorder.init(&voice_pool, &preset_manager);
-    metronome.init();
+    Serial.println("Step 9: DONE"); Serial.flush();
 
-    // Initialize mode manager and LED controller
+    // Step 10: metronome init
+    Serial.println("Step 10: metronome.init()"); Serial.flush();
+    metronome.init();
+    Serial.println("Step 10: DONE"); Serial.flush();
+
+    // Step 11: mode manager + LED controller init
+    Serial.println("Step 11: mode_manager.init() + led_controller.init()"); Serial.flush();
     mode_manager.init();
     led_controller.init();
+    Serial.println("Step 11: DONE"); Serial.flush();
 
-    // Wire ModeManager callbacks
+    // Step 12: Wire ModeManager callbacks
+    Serial.println("Step 12: Wiring ModeManager callbacks"); Serial.flush();
     mode_manager.on_mode_change([](Mode m) {
         // Deactivate the old engine
         current_engine->deactivate();
@@ -246,8 +285,10 @@ void setup() {
     mode_manager.on_show_clear_warning([](bool active) {
         led_controller.show_clear_warning(active);
     });
+    Serial.println("Step 12: DONE"); Serial.flush();
 
-    // Static audio setup
+    // Step 13: Static audio setup
+    Serial.println("Step 13: Static audio setup (waveshape, mixers, envelopes)"); Serial.flush();
     float ws[257];
     calculate_ws_array(ws, 1);
     chord_waveshape.shape(ws, 257);
@@ -273,8 +314,10 @@ void setup() {
         string_transient_envelope_array[i]->sustain(0);
     }
     all_string_mix.gain(3, 0.02f);
+    Serial.println("Step 13: DONE"); Serial.flush();
 
-    // Metronome defaults
+    // Step 14: Metronome defaults
+    Serial.println("Step 14: Metronome defaults"); Serial.flush();
     metronome_osc.begin(WAVEFORM_SINE);
     metronome_osc.frequency(1000);
     metronome_osc.amplitude(0.0f);
@@ -284,29 +327,41 @@ void setup() {
     metronome_env.release(50);
     stereo_l_mixer.gain(3, 0.05f); // metronome low volume
     stereo_r_mixer.gain(3, 0.05f);
+    Serial.println("Step 14: DONE"); Serial.flush();
 
-    // Load preset
-    Serial.println("Loading the preset");
-    preset_manager.load_config(0);
-
-    // Activate synth mode
+    // Step 15: Activate chord engine BEFORE loading preset.
+    // chord_engine.activate() calls pot.setup() which initializes the potentiometer
+    // callback pointers. Without this, load_config's apply_audio_parameter loop
+    // hits addresses 4-6 which call pot.force_update() on uninitialized pointers → crash.
+    Serial.println("Step 15: chord_engine.activate() [pot init]"); Serial.flush();
     chord_engine.activate();
+    Serial.println("Step 15: DONE"); Serial.flush();
 
-    // Init harp notes
-    // (chord_engine.activate() already does this)
+    // Step 16: Load preset (now safe — pots are initialized)
+    Serial.println("Step 16: preset_manager.load_config(0)"); Serial.flush();
+    preset_manager.load_config(0);
+    Serial.println("Step 16: DONE"); Serial.flush();
 
-    // Battery check
+    // Step 16b: Re-activate to apply loaded preset params
+    Serial.println("Step 16b: chord_engine.activate() [apply preset]"); Serial.flush();
+    chord_engine.activate();
+    Serial.println("Step 16b: DONE"); Serial.flush();
+
+    // Step 17: Battery check
+    Serial.println("Step 17: Battery check"); Serial.flush();
     if (input_handler.is_low_battery()) {
         led_blinking_flag = true;
         led_controller.set_battery_low(true);
     }
+    Serial.println("Step 17: DONE"); Serial.flush();
 
-    // Set LED color from preset (legacy HSV) and sync LED controller
-    set_led_color(chord_engine.get_led_hue(), 1.0f, 1.0f - chord_engine.get_led_attenuation());
+    // Step 18: LED sync (use led_controller only — no legacy set_led_color)
+    Serial.println("Step 18: LED sync"); Serial.flush();
     led_controller.set_mode(mode_manager.get_current_mode(), mode_manager.get_preset_index());
     led_controller.set_state(mode_manager.get_state());
+    Serial.println("Step 18: DONE"); Serial.flush();
 
-    Serial.println("Initialisation complete");
+    Serial.println("=== Initialisation complete ==="); Serial.flush();
     digitalWrite(_MUTE_PIN, HIGH);
 }
 
@@ -325,45 +380,45 @@ void loop() {
     // Update all inputs
     input_handler.update();
 
-    // Handle low battery LED
+    // Handle low battery LED (led_controller handles the animation)
     uint8_t lbo = input_handler.get_lbo_transition();
     if (lbo == 1) {
-        led_blinking_flag = true;
         led_controller.set_battery_low(true);
     } else if (lbo == 2) {
-        led_blinking_flag = false;
         led_controller.set_battery_low(false);
-        set_led_color(chord_engine.get_led_hue(), 1.0f, 1.0f - chord_engine.get_led_attenuation());
-    }
-    if (led_blinking_flag) {
-        set_led_color(chord_engine.get_led_hue(), 1.0f, 0.6f + 0.4f * sinf(color_led_blink_val));
-        color_led_blink_val += 0.005f;
     }
 
     // Feed inputs to mode manager for gesture detection & state machine
     {
-        bool rhythm_pressed     = input_handler.is_rhythm_pressed();
-        bool rhythm_was_pressed = (input_handler.get_rhythm_transition() != 2) && rhythm_pressed;
-        // rhythm_was_pressed: true if held (not a fresh press this frame)
-        // More precisely: rhythm was already pressed last frame if currently pressed
-        // but no rising-edge transition this frame.
+        static bool prev_rhythm = false;
+        bool rhythm_pressed = input_handler.is_rhythm_pressed();
+        bool rhythm_was_pressed = prev_rhythm;
         bool sharp_held    = input_handler.is_sharp_held();
         bool up_held       = input_handler.is_up_pressed();
         bool down_held     = input_handler.is_down_pressed();
         bool up_down_held  = input_handler.is_up_down_held();
-        bool any_note      = false;  // TODO: wire to actual note activity detection
+        // Detect if any note button or harp segment is pressed (use read_value,
+        // NOT get_transition — transitions are consumed on read and must be
+        // preserved for the chord engine to process)
+        bool any_note = false;
+        for (uint8_t i = 1; i <= 21; i++) {
+            if (input_handler.get_button_value(i)) { any_note = true; break; }
+        }
+        if (!any_note) {
+            for (uint8_t i = 0; i < 12; i++) {
+                if (input_handler.get_harp_value(i)) { any_note = true; break; }
+            }
+        }
 
         mode_manager.process_inputs(rhythm_pressed, rhythm_was_pressed,
                                     sharp_held,
                                     up_held, down_held, up_down_held,
                                     any_note);
+        prev_rhythm = rhythm_pressed;
     }
 
-    // Handle hold button (rhythm/continuous mode) — only for synth mode
-    // Other modes handle pattern/arp toggle via mode_manager callbacks
-    if (mode_manager.get_current_mode() == Mode::SYNTH) {
-        chord_engine.handle_hold_button();
-    }
+    // Rhythm/hold button is handled by mode_manager (long-press = arp/pattern toggle,
+    // sharp+tap = standby). mode_manager fires callbacks to the active engine.
 
     // Handle preset changes
     {
@@ -383,7 +438,6 @@ void loop() {
             if (cur_mode == Mode::SYNTH) {
                 preset_manager.load_config(next);
                 chord_engine.activate();
-                set_led_color(chord_engine.get_led_hue(), 1.0f, 1.0f - chord_engine.get_led_attenuation());
             } else {
                 preset_manager.set_mode_bank(cur_mode, next);
                 int16_t params[PARAMETER_SIZE];
@@ -409,7 +463,6 @@ void loop() {
             if (cur_mode == Mode::SYNTH) {
                 preset_manager.load_config(prev);
                 chord_engine.activate();
-                set_led_color(chord_engine.get_led_hue(), 1.0f, 1.0f - chord_engine.get_led_attenuation());
             } else {
                 preset_manager.set_mode_bank(cur_mode, prev);
                 int16_t params[PARAMETER_SIZE];
