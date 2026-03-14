@@ -1,0 +1,43 @@
+[
+    {"name":"osc1 waveform","group":"Oscillator 1","default_value":0,"data_type":"int","sysex_adress":768,"curve":"linear","min_value":0,"max_value":8,"tooltip":"Waveform for oscillator 1 (0=sine, 1=saw, 2=square, 3=triangle)","iterate":1},
+    {"name":"osc1 amplitude","group":"Oscillator 1","default_value":0.8,"data_type":"float","sysex_adress":769,"curve":"linear","min_value":0,"max_value":1,"tooltip":"Volume level for oscillator 1","iterate":1},
+    {"name":"osc1 freq mult","group":"Oscillator 1","default_value":1.0,"data_type":"float","sysex_adress":770,"curve":"linear","min_value":0.25,"max_value":4,"tooltip":"Frequency multiplier for oscillator 1","iterate":1},
+    {"name":"osc2 waveform","group":"Oscillator 2","default_value":1,"data_type":"int","sysex_adress":771,"curve":"linear","min_value":0,"max_value":8,"tooltip":"Waveform for oscillator 2","iterate":1},
+    {"name":"osc2 amplitude","group":"Oscillator 2","default_value":0.0,"data_type":"float","sysex_adress":772,"curve":"linear","min_value":0,"max_value":1,"tooltip":"Volume level for oscillator 2","iterate":1},
+    {"name":"osc2 freq mult","group":"Oscillator 2","default_value":1.0,"data_type":"float","sysex_adress":773,"curve":"linear","min_value":0.25,"max_value":4,"tooltip":"Frequency multiplier for oscillator 2","iterate":1},
+    {"name":"osc3 waveform","group":"Oscillator 3","default_value":3,"data_type":"int","sysex_adress":774,"curve":"linear","min_value":0,"max_value":8,"tooltip":"Waveform for oscillator 3","iterate":1},
+    {"name":"osc3 amplitude","group":"Oscillator 3","default_value":0.0,"data_type":"float","sysex_adress":775,"curve":"linear","min_value":0,"max_value":1,"tooltip":"Volume level for oscillator 3","iterate":1},
+    {"name":"osc3 freq mult","group":"Oscillator 3","default_value":1.0,"data_type":"float","sysex_adress":776,"curve":"linear","min_value":0.25,"max_value":4,"tooltip":"Frequency multiplier for oscillator 3","iterate":1},
+    {"name":"noise amplitude","group":"Noise","default_value":0.0,"data_type":"float","sysex_adress":777,"curve":"linear","min_value":0,"max_value":1,"tooltip":"White noise mix level","iterate":1},
+
+    {"name":"cutoff","group":"Filter","default_value":2000,"data_type":"int","sysex_adress":780,"curve":"exponential","min_value":20,"max_value":12000,"tooltip":"Filter cutoff frequency in Hz","iterate":1},
+    {"name":"resonance","group":"Filter","default_value":0.7,"data_type":"float","sysex_adress":781,"curve":"linear","min_value":0,"max_value":5,"tooltip":"Filter resonance amount","iterate":1},
+    {"name":"keytrack","group":"Filter","default_value":0.5,"data_type":"float","sysex_adress":782,"curve":"linear","min_value":0,"max_value":1,"tooltip":"How much filter follows keyboard pitch","iterate":1},
+    {"name":"env attack","group":"Filter Envelope","default_value":0,"data_type":"int","sysex_adress":783,"curve":"linear","min_value":0,"max_value":2000,"tooltip":"Filter envelope attack time in ms","iterate":1},
+    {"name":"env hold","group":"Filter Envelope","default_value":0,"data_type":"int","sysex_adress":784,"curve":"linear","min_value":0,"max_value":2000,"tooltip":"Filter envelope hold time in ms","iterate":1},
+    {"name":"env decay","group":"Filter Envelope","default_value":200,"data_type":"int","sysex_adress":785,"curve":"linear","min_value":0,"max_value":5000,"tooltip":"Filter envelope decay time in ms","iterate":1},
+    {"name":"env sustain","group":"Filter Envelope","default_value":0.0,"data_type":"float","sysex_adress":786,"curve":"linear","min_value":0,"max_value":1,"tooltip":"Filter envelope sustain level","iterate":1},
+    {"name":"env release","group":"Filter Envelope","default_value":200,"data_type":"int","sysex_adress":787,"curve":"linear","min_value":0,"max_value":5000,"tooltip":"Filter envelope release time in ms","iterate":1},
+    {"name":"octave control","group":"Filter","default_value":1.0,"data_type":"float","sysex_adress":788,"curve":"linear","min_value":0,"max_value":7,"tooltip":"Filter envelope modulation depth in octaves","iterate":1},
+
+    {"name":"attack","group":"Amplitude Envelope","default_value":5,"data_type":"int","sysex_adress":790,"curve":"linear","min_value":0,"max_value":5000,"tooltip":"Amplitude attack time in ms","iterate":1},
+    {"name":"hold","group":"Amplitude Envelope","default_value":0,"data_type":"int","sysex_adress":791,"curve":"linear","min_value":0,"max_value":5000,"tooltip":"Amplitude hold time in ms","iterate":1},
+    {"name":"decay","group":"Amplitude Envelope","default_value":300,"data_type":"int","sysex_adress":792,"curve":"linear","min_value":0,"max_value":10000,"tooltip":"Amplitude decay time in ms","iterate":1},
+    {"name":"sustain","group":"Amplitude Envelope","default_value":0.8,"data_type":"float","sysex_adress":793,"curve":"linear","min_value":0,"max_value":1,"tooltip":"Amplitude sustain level","iterate":1},
+    {"name":"release","group":"Amplitude Envelope","default_value":200,"data_type":"int","sysex_adress":794,"curve":"linear","min_value":0,"max_value":10000,"tooltip":"Amplitude release time in ms","iterate":1},
+    {"name":"release note on","group":"Amplitude Envelope","default_value":5,"data_type":"int","sysex_adress":795,"curve":"linear","min_value":0,"max_value":500,"tooltip":"Re-attack release time when retriggering","iterate":1},
+
+    {"name":"lfo waveform","group":"Vibrato","default_value":0,"data_type":"int","sysex_adress":800,"curve":"linear","min_value":0,"max_value":8,"tooltip":"Vibrato LFO waveform type","iterate":1},
+    {"name":"lfo rate","group":"Vibrato","default_value":5.0,"data_type":"float","sysex_adress":801,"curve":"linear","min_value":0.1,"max_value":20,"tooltip":"Vibrato LFO rate in Hz","iterate":1},
+    {"name":"max depth","group":"Vibrato","default_value":0.5,"data_type":"float","sysex_adress":802,"curve":"linear","min_value":0,"max_value":2,"tooltip":"Maximum vibrato depth (controlled by strip position)","iterate":1},
+
+    {"name":"delay send","group":"Effects","default_value":0.0,"data_type":"float","sysex_adress":810,"curve":"linear","min_value":0,"max_value":1,"tooltip":"Delay effect send amount","iterate":1},
+    {"name":"reverb send","group":"Effects","default_value":0.2,"data_type":"float","sysex_adress":811,"curve":"linear","min_value":0,"max_value":1,"tooltip":"Reverb effect send amount","iterate":1},
+    {"name":"waveshaper","group":"Effects","default_value":0.0,"data_type":"float","sysex_adress":812,"curve":"linear","min_value":0,"max_value":1,"tooltip":"Waveshaper distortion amount","iterate":1},
+
+    {"name":"octave offset","group":"Tuning","default_value":-2,"data_type":"int","sysex_adress":820,"curve":"linear","min_value":-4,"max_value":4,"tooltip":"Octave offset from standard pitch (-2 = bass range)","iterate":1},
+
+    {"name":"arp sustain","group":"Arpeggiator","default_value":0,"data_type":"int","sysex_adress":830,"curve":"linear","min_value":0,"max_value":1,"tooltip":"Whether arpeggiator continues after button release","iterate":1},
+    {"name":"arp note duration","group":"Arpeggiator","default_value":80,"data_type":"int","sysex_adress":831,"curve":"linear","min_value":10,"max_value":500,"tooltip":"Duration of each arp note in ms","iterate":1},
+    {"name":"arp pattern length","group":"Arpeggiator","default_value":4,"data_type":"int","sysex_adress":832,"curve":"linear","min_value":1,"max_value":32,"tooltip":"Number of steps in arpeggiator pattern","iterate":1}
+]

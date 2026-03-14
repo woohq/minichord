@@ -1,0 +1,49 @@
+[
+    {"name":"waveform","group":"Kick","default_value":0,"data_type":"int","sysex_adress":512,"curve":"linear","min_value":0,"max_value":8,"tooltip":"Waveform type for kick drum oscillator","iterate":1},
+    {"name":"freq start","group":"Kick","default_value":200,"data_type":"int","sysex_adress":513,"curve":"linear","min_value":40,"max_value":500,"tooltip":"Starting frequency for kick pitch sweep","iterate":1},
+    {"name":"freq end","group":"Kick","default_value":50,"data_type":"int","sysex_adress":514,"curve":"linear","min_value":20,"max_value":200,"tooltip":"Ending frequency for kick pitch sweep","iterate":1},
+    {"name":"decay","group":"Kick","default_value":300,"data_type":"int","sysex_adress":515,"curve":"linear","min_value":10,"max_value":2000,"tooltip":"Decay time for kick in ms","iterate":1},
+    {"name":"filter freq","group":"Kick","default_value":1000,"data_type":"int","sysex_adress":516,"curve":"exponential","min_value":20,"max_value":10000,"tooltip":"Filter cutoff frequency for kick","iterate":1},
+    {"name":"filter res","group":"Kick","default_value":50,"data_type":"int","sysex_adress":517,"curve":"linear","min_value":0,"max_value":500,"tooltip":"Filter resonance for kick","iterate":1},
+    {"name":"amplitude","group":"Kick","default_value":80,"data_type":"int","sysex_adress":518,"curve":"linear","min_value":0,"max_value":127,"tooltip":"Volume level for kick","iterate":1},
+    {"name":"808 freq","group":"Kick Alt","default_value":60,"data_type":"int","sysex_adress":519,"curve":"linear","min_value":20,"max_value":200,"tooltip":"808-style kick frequency (sharp alternate)","iterate":1},
+    {"name":"808 decay","group":"Kick Alt","default_value":500,"data_type":"int","sysex_adress":520,"curve":"linear","min_value":50,"max_value":3000,"tooltip":"808-style kick decay time","iterate":1},
+    {"name":"808 filter","group":"Kick Alt","default_value":800,"data_type":"int","sysex_adress":521,"curve":"exponential","min_value":20,"max_value":10000,"tooltip":"808-style kick filter frequency","iterate":1},
+
+    {"name":"waveform","group":"Snare","default_value":2,"data_type":"int","sysex_adress":528,"curve":"linear","min_value":0,"max_value":8,"tooltip":"Waveform type for snare oscillator","iterate":1},
+    {"name":"freq","group":"Snare","default_value":200,"data_type":"int","sysex_adress":529,"curve":"linear","min_value":80,"max_value":500,"tooltip":"Tone frequency for snare body","iterate":1},
+    {"name":"noise level","group":"Snare","default_value":80,"data_type":"int","sysex_adress":530,"curve":"linear","min_value":0,"max_value":127,"tooltip":"Noise mix level for snare snappiness","iterate":1},
+    {"name":"decay","group":"Snare","default_value":150,"data_type":"int","sysex_adress":531,"curve":"linear","min_value":10,"max_value":2000,"tooltip":"Decay time for snare in ms","iterate":1},
+    {"name":"filter freq","group":"Snare","default_value":3000,"data_type":"int","sysex_adress":532,"curve":"exponential","min_value":100,"max_value":10000,"tooltip":"Filter cutoff for snare","iterate":1},
+    {"name":"filter res","group":"Snare","default_value":30,"data_type":"int","sysex_adress":533,"curve":"linear","min_value":0,"max_value":500,"tooltip":"Filter resonance for snare","iterate":1},
+    {"name":"amplitude","group":"Snare","default_value":80,"data_type":"int","sysex_adress":534,"curve":"linear","min_value":0,"max_value":127,"tooltip":"Volume level for snare","iterate":1},
+    {"name":"alt noise","group":"Snare Alt","default_value":100,"data_type":"int","sysex_adress":535,"curve":"linear","min_value":0,"max_value":127,"tooltip":"Noise level for rimshot/clap (sharp alternate)","iterate":1},
+    {"name":"alt decay","group":"Snare Alt","default_value":80,"data_type":"int","sysex_adress":536,"curve":"linear","min_value":10,"max_value":2000,"tooltip":"Decay for rimshot/clap alternate","iterate":1},
+    {"name":"alt filter","group":"Snare Alt","default_value":5000,"data_type":"int","sysex_adress":537,"curve":"exponential","min_value":100,"max_value":10000,"tooltip":"Filter for rimshot/clap alternate","iterate":1},
+
+    {"name":"noise level","group":"Hi-Hat","default_value":90,"data_type":"int","sysex_adress":544,"curve":"linear","min_value":0,"max_value":127,"tooltip":"Noise amplitude for hi-hat","iterate":1},
+    {"name":"decay closed","group":"Hi-Hat","default_value":30,"data_type":"int","sysex_adress":545,"curve":"linear","min_value":5,"max_value":500,"tooltip":"Decay time for closed hi-hat","iterate":1},
+    {"name":"decay open","group":"Hi-Hat","default_value":250,"data_type":"int","sysex_adress":546,"curve":"linear","min_value":50,"max_value":2000,"tooltip":"Decay time for open hi-hat (sharp alternate)","iterate":1},
+    {"name":"filter freq","group":"Hi-Hat","default_value":8000,"data_type":"int","sysex_adress":547,"curve":"exponential","min_value":2000,"max_value":12000,"tooltip":"High-pass filter cutoff for hi-hat","iterate":1},
+    {"name":"filter res","group":"Hi-Hat","default_value":20,"data_type":"int","sysex_adress":548,"curve":"linear","min_value":0,"max_value":500,"tooltip":"Filter resonance for hi-hat","iterate":1},
+    {"name":"amplitude","group":"Hi-Hat","default_value":70,"data_type":"int","sysex_adress":549,"curve":"linear","min_value":0,"max_value":127,"tooltip":"Volume level for hi-hat","iterate":1},
+
+    {"name":"waveform","group":"Tom","default_value":0,"data_type":"int","sysex_adress":560,"curve":"linear","min_value":0,"max_value":8,"tooltip":"Waveform type for tom oscillator","iterate":1},
+    {"name":"freq base","group":"Tom","default_value":150,"data_type":"int","sysex_adress":561,"curve":"linear","min_value":40,"max_value":500,"tooltip":"Base frequency for lowest tom","iterate":1},
+    {"name":"decay","group":"Tom","default_value":200,"data_type":"int","sysex_adress":562,"curve":"linear","min_value":10,"max_value":2000,"tooltip":"Decay time for toms","iterate":1},
+    {"name":"filter freq","group":"Tom","default_value":2000,"data_type":"int","sysex_adress":563,"curve":"exponential","min_value":100,"max_value":10000,"tooltip":"Filter cutoff for toms","iterate":1},
+    {"name":"filter res","group":"Tom","default_value":40,"data_type":"int","sysex_adress":564,"curve":"linear","min_value":0,"max_value":500,"tooltip":"Filter resonance for toms","iterate":1},
+    {"name":"amplitude","group":"Tom","default_value":75,"data_type":"int","sysex_adress":565,"curve":"linear","min_value":0,"max_value":127,"tooltip":"Volume level for toms","iterate":1},
+
+    {"name":"strip mode","group":"Strip","default_value":0,"data_type":"int","sysex_adress":576,"curve":"linear","min_value":0,"max_value":1,"tooltip":"Strip behavior: 0=toms, 1=drum roll","iterate":1},
+    {"name":"roll speed min","group":"Strip","default_value":50,"data_type":"int","sysex_adress":577,"curve":"linear","min_value":10,"max_value":500,"tooltip":"Minimum drum roll interval (ms)","iterate":1},
+    {"name":"roll speed max","group":"Strip","default_value":200,"data_type":"int","sysex_adress":578,"curve":"linear","min_value":50,"max_value":1000,"tooltip":"Maximum drum roll interval (ms)","iterate":1},
+
+    {"name":"delay send","group":"Effects","default_value":0,"data_type":"int","sysex_adress":592,"curve":"linear","min_value":0,"max_value":127,"tooltip":"Amount of delay effect send","iterate":1},
+    {"name":"reverb send","group":"Effects","default_value":30,"data_type":"int","sysex_adress":593,"curve":"linear","min_value":0,"max_value":127,"tooltip":"Amount of reverb effect send","iterate":1},
+    {"name":"waveshaper","group":"Effects","default_value":0,"data_type":"int","sysex_adress":594,"curve":"linear","min_value":0,"max_value":127,"tooltip":"Waveshaper distortion amount","iterate":1},
+
+    {"name":"overall volume","group":"Global","default_value":100,"data_type":"int","sysex_adress":624,"curve":"linear","min_value":0,"max_value":127,"tooltip":"Master volume for all drum sounds","iterate":1},
+    {"name":"pitch range","group":"Global","default_value":12,"data_type":"int","sysex_adress":625,"curve":"linear","min_value":0,"max_value":36,"tooltip":"Pitch variation range across columns in semitones","iterate":1},
+    {"name":"sharp behavior","group":"Global","default_value":0,"data_type":"int","sysex_adress":626,"curve":"linear","min_value":0,"max_value":1,"tooltip":"Sharp button behavior: 0=default alternates, 1=custom","iterate":1}
+]

@@ -1,5 +1,5 @@
 // Minichord Firmware — Modular Architecture
-// main.cpp: ~140 lines. Setup + main loop + dispatch.
+// main.cpp: Setup + main loop + dispatch.
 
 #include <Arduino.h>
 #include <Audio.h>
@@ -22,6 +22,8 @@
 #include "music_theory.h"
 #include "mode_manager.h"
 #include "led_controller.h"
+#include "loop_recorder.h"
+#include "metronome.h"
 
 // ---- Global Instances ----
 InputHandler input_handler;
@@ -33,6 +35,8 @@ BassEngine bass_engine(voice_pool, input_handler, preset_manager);
 LeadEngine lead_engine(voice_pool, input_handler, preset_manager);
 ModeManager mode_manager;
 LEDController led_controller;
+LoopRecorder loop_recorder;
+Metronome metronome;
 
 // ---- Active Engine Tracking ----
 ModeEngine* current_engine = &chord_engine;
@@ -103,6 +107,15 @@ void processMIDI() {
         }
     }
 
+    // Route MIDI clock/start/stop to metronome for BPM sync
+    if (type == usbMIDI.Clock) {
+        metronome.on_midi_clock();
+    } else if (type == usbMIDI.Start) {
+        metronome.on_midi_start();
+    } else if (type == usbMIDI.Stop) {
+        metronome.on_midi_stop();
+    }
+
     // Pass MIDI clock/start/stop to chord engine (only relevant in synth mode)
     if (mode_manager.get_current_mode() == Mode::SYNTH) {
         chord_engine.process_midi_input();
@@ -127,6 +140,10 @@ void setup() {
     register_mode_engine(Mode::DRUM, &drum_engine);
     register_mode_engine(Mode::BASS, &bass_engine);
     register_mode_engine(Mode::LEAD, &lead_engine);
+
+    // Initialize loop recorder and metronome
+    loop_recorder.init(&voice_pool, &preset_manager);
+    metronome.init();
 
     // Initialize mode manager and LED controller
     mode_manager.init();
@@ -184,14 +201,44 @@ void setup() {
         }
     });
     mode_manager.on_tap_tempo([](uint16_t bpm) {
-        // Future: update current engine BPM
-        (void)bpm;
+        metronome.set_bpm(bpm);
+    });
+    mode_manager.on_metronome_toggle([]() {
+        metronome.toggle();
     });
     mode_manager.on_start_recording([]() {
-        // Stub: wire to loop recorder when implemented
+        loop_recorder.set_recording_mode(mode_manager.get_current_mode());
+        loop_recorder.start_recording();
     });
     mode_manager.on_stop_recording([]() {
-        // Stub: wire to loop recorder when implemented
+        loop_recorder.stop_recording();
+    });
+    mode_manager.on_discard_recording([]() {
+        loop_recorder.discard_recording();
+    });
+    mode_manager.on_undo_layer([]() {
+        loop_recorder.undo_last_layer();
+        mode_manager.set_has_layers(loop_recorder.has_layers());
+    });
+    mode_manager.on_clear_all([]() {
+        loop_recorder.clear_all();
+        mode_manager.set_has_layers(false);
+    });
+    mode_manager.on_enter_loop_mgmt([]() {
+        // Nothing extra needed — state machine handles the transition
+    });
+    mode_manager.on_exit_loop_mgmt([]() {
+        // Nothing extra needed — state machine handles the transition
+    });
+    mode_manager.on_load_loop_slot([]() {
+        uint8_t slot = loop_recorder.current_slot();
+        if (loop_recorder.load_from_slot(slot)) {
+            mode_manager.set_has_layers(loop_recorder.has_layers());
+            loop_recorder.start_playback();
+        }
+    });
+    mode_manager.on_save_loop_slot([]() {
+        loop_recorder.save_to_slot(loop_recorder.current_slot());
     });
     mode_manager.on_show_undo_warning([](bool active) {
         led_controller.show_undo_warning(active);
@@ -384,6 +431,32 @@ void loop() {
 
     // Update the currently active engine
     current_engine->update();
+
+    // Update loop recorder (handles playback timing)
+    loop_recorder.update();
+
+    // Update metronome (handles click timing)
+    metronome.update();
+
+    // Keep mode manager in sync with loop state
+    mode_manager.set_has_layers(loop_recorder.has_layers());
+
+    // Auto-save recovery on low battery
+    if (lbo == 1 && loop_recorder.has_layers()) {
+        loop_recorder.save_recovery();
+    }
+
+    // Handle loop management slot navigation (Up/Down in LOOP_MGMT state)
+    if (mode_manager.get_state() == AppState::LOOP_MGMT) {
+        if (input_handler.get_up_transition() > 1) {
+            loop_recorder.next_slot();
+            led_controller.set_mode(mode_manager.get_current_mode(), loop_recorder.current_slot());
+        }
+        if (input_handler.get_down_transition() > 1) {
+            loop_recorder.prev_slot();
+            led_controller.set_mode(mode_manager.get_current_mode(), loop_recorder.current_slot());
+        }
+    }
 
     // Update LED controller (computes color, overlays, pulse animations)
     led_controller.update();

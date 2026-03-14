@@ -1,0 +1,9 @@
+{
+  "name": "Sub Bass",
+  "type": "bass",
+  "description": "Deep sub-bass with pure sine oscillator, tight filter, and fast envelope. Solid low-end foundation for electronic music.",
+  "tags": ["sub", "deep", "electronic", "minimal"],
+  "prompt": "",
+  "history": [],
+  "parameters": "0,80,100,0,0,0,0,0,0,0,0,0,400,70,0,0,0,100,0,100,100,5,0,200,90,150,5,0,0,0,0,0,0,50,50,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-2,0,0,0,0,0,0,0,0,0,0,80,4"
+}

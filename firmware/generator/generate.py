@@ -266,7 +266,18 @@ with open('parameters.json') as f: # Reserved adresses: 0 for system command and
                         else:
                             print("Missing chord parameters in JSON")
                         
+            # TODO: When the generator is extended for multi-mode support,
+            # wrap the synth parameters section in a synth_editor_panel div,
+            # add mode_tab_bar, and generate drum/bass/lead/loop editor panels
+            # from their respective JSON files (drum_parameters.json, etc.).
+            # For now, the multi-mode UI is hand-crafted in index.html.
+            # The new JS modules (drum_editor.js, bass_lead_editor.js, loop_manager.js)
+            # render their editors dynamically from JSON, so regeneration from
+            # this script only affects the synth tab.
             a.script(src='javascript/minichordcontroller.js')
+            a.script(src='javascript/drum_editor.js')
+            a.script(src='javascript/bass_lead_editor.js')
+            a.script(src='javascript/loop_manager.js')
             a.script(src='javascript/index.js')
             a.p(id="output_zone")
 
@@ -346,3 +357,12 @@ with open('parameters.json') as f:
     # Copy the parameters.json file to the ../minicontrol/json folder
     destination_folder = "../minicontrol/json"
     shutil.copy('parameters.json', destination_folder)
+
+    # Copy mode-specific parameter JSON files if they exist in the generator directory.
+    # These are maintained directly in minicontrol/json/ for now (not generated).
+    # TODO: Generate drum/bass/lead parameter JSON from a unified source.
+    import os
+    for mode_json in ['drum_parameters.json', 'bass_parameters.json', 'lead_parameters.json']:
+        src = os.path.join('.', mode_json)
+        if os.path.exists(src):
+            shutil.copy(src, destination_folder)

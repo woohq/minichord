@@ -117,6 +117,8 @@ miniChordController.onConnectionChange = function(connected, message) {
     document.getElementById("status_zone").classList.add("connected");
     var body = document.getElementById('body');
     body.classList.remove("control_full");
+    // Query device mode on connect
+    if (typeof onDeviceConnected === 'function') onDeviceConnected();
   } else {
     document.getElementById("information_text").innerHTML = message;
     document.getElementById("information_zone").focus();
@@ -126,10 +128,12 @@ miniChordController.onConnectionChange = function(connected, message) {
       var body = document.getElementById('body');
       window.scrollTo(0, 0);
       body.classList.add("control_full");
-      var elements = document.getElementsByClassName('active');
-      while (elements.length > 0) {
-        elements.item(0).classList.add("inactive");
-        elements[0].classList.remove("active");
+      // Only deactivate parameter controls and control panel elements,
+      // not mode tabs or editor panels which use 'active' for tab switching.
+      var elements = document.querySelectorAll('#parameters .active, #control .active');
+      for (var i = 0; i < elements.length; i++) {
+        elements[i].classList.add("inactive");
+        elements[i].classList.remove("active");
       }
     }
   }
@@ -555,5 +559,129 @@ document.addEventListener('DOMContentLoaded', () => {
   const savedTheme = localStorage.getItem('theme');
   if (savedTheme === 'dark') {
     document.body.classList.add('dark-mode');
+  }
+});
+
+// ============================
+// MODE TAB SWITCHING
+// ============================
+
+// Track the currently active mode tab
+let activeMode = 'synth';
+let editorsInitialized = { synth: true, drum: false, bass: false, lead: false, loops: false };
+
+// Switch between mode tabs
+function switchModeTab(mode) {
+  if (mode === activeMode) return;
+
+  // Update tab bar active state
+  var tabs = document.querySelectorAll('.mode-tab');
+  tabs.forEach(function(tab) {
+    tab.classList.toggle('active', tab.getAttribute('data-mode') === mode);
+  });
+
+  // Hide all panels, show the selected one
+  var panels = document.querySelectorAll('.mode-editor-panel');
+  panels.forEach(function(panel) {
+    panel.classList.remove('active');
+  });
+  var targetPanel = document.getElementById(mode + '_editor_panel');
+  if (targetPanel) {
+    targetPanel.classList.add('active');
+  }
+
+  // Remove old mode class, add new one
+  var body = document.body;
+  body.classList.remove('mode-synth-active', 'mode-drum-active', 'mode-bass-active', 'mode-lead-active', 'mode-loops-active');
+  body.classList.add('mode-' + mode + '-active');
+
+  activeMode = mode;
+
+  // Lazy-initialize editors on first access
+  if (!editorsInitialized[mode]) {
+    initializeEditor(mode);
+    editorsInitialized[mode] = true;
+  }
+
+  // Save last active tab to localStorage
+  localStorage.setItem('minicontrol_active_mode', mode);
+}
+
+// Initialize an editor module when its tab is first opened
+function initializeEditor(mode) {
+  switch (mode) {
+    case 'drum':
+      if (typeof DrumEditor !== 'undefined') {
+        DrumEditor.render('drum_editor_content');
+      }
+      break;
+    case 'bass':
+      if (typeof BassLeadEditor !== 'undefined') {
+        BassLeadEditor.setMode('bass');
+        BassLeadEditor.render('bass_editor_content');
+      }
+      break;
+    case 'lead':
+      if (typeof BassLeadEditor !== 'undefined') {
+        BassLeadEditor.setMode('lead');
+        BassLeadEditor.render('lead_editor_content');
+      }
+      break;
+    case 'loops':
+      if (typeof LoopManager !== 'undefined') {
+        LoopManager.render('loop_manager_content');
+      }
+      break;
+  }
+}
+
+// Load a preset JSON file for a specific mode
+function loadPresetFileForMode(input, mode) {
+  if (!input.files || !input.files[0]) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      var presetJson = JSON.parse(e.target.result);
+      if (presetJson.type !== mode) {
+        alert('Preset type "' + presetJson.type + '" does not match current mode "' + mode + '"');
+        return;
+      }
+      switch (mode) {
+        case 'drum':
+          if (typeof DrumEditor !== 'undefined') DrumEditor.loadPresetFile(presetJson);
+          break;
+        case 'bass':
+        case 'lead':
+          if (typeof BassLeadEditor !== 'undefined') {
+            BassLeadEditor.setMode(mode);
+            BassLeadEditor.loadPresetFile(presetJson);
+          }
+          break;
+      }
+      console.log('Loaded preset: ' + presetJson.name + ' (' + mode + ')');
+    } catch (err) {
+      alert('Error reading preset file: ' + err.message);
+    }
+  };
+  reader.readAsText(input.files[0]);
+  // Reset the input so the same file can be loaded again
+  input.value = '';
+}
+
+// On connection, query device mode and switch to it
+function onDeviceConnected() {
+  if (miniChordController.isConnected()) {
+    miniChordController.queryMode();
+  }
+}
+
+// Restore last active tab from localStorage on page load
+document.addEventListener('DOMContentLoaded', function() {
+  var savedMode = localStorage.getItem('minicontrol_active_mode');
+  if (savedMode && ['synth', 'drum', 'bass', 'lead', 'loops'].indexOf(savedMode) !== -1) {
+    switchModeTab(savedMode);
+  } else {
+    // Default: synth tab, add mode class
+    document.body.classList.add('mode-synth-active');
   }
 });

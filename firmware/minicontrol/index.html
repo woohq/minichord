@@ -109,6 +109,15 @@
         </div>
       </div>
       <div id="spacer" class="bloc B0 M0 S0"></div>
+      <div class="bloc B8 M8 S9">
+        <div id="mode_tab_bar">
+          <div class="mode-tab active" data-mode="synth" onclick="switchModeTab('synth')">Synth</div>
+          <div class="mode-tab" data-mode="drum" onclick="switchModeTab('drum')">Drum</div>
+          <div class="mode-tab" data-mode="bass" onclick="switchModeTab('bass')">Bass</div>
+          <div class="mode-tab" data-mode="lead" onclick="switchModeTab('lead')">Lead</div>
+          <div class="mode-tab" data-mode="loops" onclick="switchModeTab('loops')">Loops</div>
+        </div>
+        <div id="synth_editor_panel" class="mode-editor-panel active">
       <div id="parameters" class="bloc B8 M8 S9">
         <div class="array_content">
           <div name="0" class="line header_data data_line inactive">
@@ -4087,8 +4096,69 @@
           </div>
         </div>
       </div>
-    </div>
+        </div><!-- end synth_editor_panel -->
+        <div id="drum_editor_panel" class="mode-editor-panel">
+          <div class="array_content">
+            <div class="line header_data data_line">
+              <div class="bloc B4 M9 S9">
+                <p class="row_title">Drum parameters</p>
+              </div>
+            </div>
+            <div class="line data_line"><hr /></div>
+            <div class="preset-file-load">
+              <label for="drum_preset_file">Load preset file</label>
+              <input type="file" id="drum_preset_file" accept=".json" onchange="loadPresetFileForMode(this, 'drum')" />
+            </div>
+            <div id="drum_editor_content"></div>
+          </div>
+        </div><!-- end drum_editor_panel -->
+        <div id="bass_editor_panel" class="mode-editor-panel">
+          <div class="array_content">
+            <div class="line header_data data_line">
+              <div class="bloc B4 M9 S9">
+                <p class="row_title">Bass parameters</p>
+              </div>
+            </div>
+            <div class="line data_line"><hr /></div>
+            <div class="preset-file-load">
+              <label for="bass_preset_file">Load preset file</label>
+              <input type="file" id="bass_preset_file" accept=".json" onchange="loadPresetFileForMode(this, 'bass')" />
+            </div>
+            <div id="bass_editor_content"></div>
+          </div>
+        </div><!-- end bass_editor_panel -->
+        <div id="lead_editor_panel" class="mode-editor-panel">
+          <div class="array_content">
+            <div class="line header_data data_line">
+              <div class="bloc B4 M9 S9">
+                <p class="row_title">Lead parameters</p>
+              </div>
+            </div>
+            <div class="line data_line"><hr /></div>
+            <div class="preset-file-load">
+              <label for="lead_preset_file">Load preset file</label>
+              <input type="file" id="lead_preset_file" accept=".json" onchange="loadPresetFileForMode(this, 'lead')" />
+            </div>
+            <div id="lead_editor_content"></div>
+          </div>
+        </div><!-- end lead_editor_panel -->
+        <div id="loops_editor_panel" class="mode-editor-panel">
+          <div class="array_content">
+            <div class="line header_data data_line">
+              <div class="bloc B4 M9 S9">
+                <p class="row_title">Loop manager</p>
+              </div>
+            </div>
+            <div class="line data_line"><hr /></div>
+            <div id="loop_manager_content"></div>
+          </div>
+        </div><!-- end loops_editor_panel -->
+      </div><!-- end outer B8 wrapper -->
+    </div><!-- end content -->
     <script src="javascript/minichordcontroller.js"></script>
+    <script src="javascript/drum_editor.js"></script>
+    <script src="javascript/bass_lead_editor.js"></script>
+    <script src="javascript/loop_manager.js"></script>
     <script src="javascript/index.js"></script>
     <p id="output_zone"></p>
   </body>

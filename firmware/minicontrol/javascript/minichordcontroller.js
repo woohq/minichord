@@ -200,6 +200,62 @@ class MiniChordController {
       };
     }
 
-    
+    // ---- Extended methods for multi-mode support ----
+
+    // Query current device mode.
+    // Sends a sysex command requesting mode status. The device should
+    // respond with a sysex message containing the current mode (0-3).
+    // Address 0 with value 4 is the "query mode" command.
+    queryMode() {
+      if (!this.device) return false;
+      const sysex_message = [0xF0, 0, 0, 4, 0, 0xF7];
+      this.device.send(sysex_message);
+      return true;
+    }
+
+    // Save current settings with mode awareness.
+    // mode: 0=synth, 1=drum, 2=bass, 3=lead
+    // bankNumber: 0-11 preset slot within the mode
+    saveCurrentSettingsForMode(mode, bankNumber) {
+      if (!this.device) return false;
+      // Command 2 = save, parameter encodes mode + bank
+      // High nibble = mode, low nibble = bankNumber (supports 0-15 each)
+      const encoded = ((mode & 0x0F) << 4) | (bankNumber & 0x0F);
+      const sysex_message = [0xF0, 0, 0, 2, encoded, 0xF7];
+      this.device.send(sysex_message);
+      return true;
+    }
+
+    // Request loop event data for a specific layer (for MIDI export).
+    // layerIndex: 0-7
+    requestLoopData(layerIndex) {
+      if (!this.device) return false;
+      const sysex_message = [0xF0, 0, 0, 5, layerIndex & 0x07, 0xF7];
+      this.device.send(sysex_message);
+      return true;
+    }
+
+    // Send a loop management command.
+    // command: command ID (10=query, 11=save, 12=load, 13=delete, 14=request layer)
+    // parameter: slot index or layer index
+    sendLoopCommand(command, parameter) {
+      if (!this.device) return false;
+      // Use address field for command routing:
+      // first_byte_address = command, second_byte_address = 0x7F (marker for loop commands)
+      // value bytes carry the parameter
+      const sysex_message = [0xF0, command & 0x7F, 0x7F, parameter & 0x7F, 0, 0xF7];
+      this.device.send(sysex_message);
+      return true;
+    }
+
+    // Verify 16-bit address support for sendParameter.
+    // The existing encoding already supports addresses 0-16383:
+    //   first_byte_address = address % 128  (0-127)
+    //   second_byte_address = address / 128 (0-127)
+    //   Max: 127 + 128*127 = 16383
+    // This covers: synth(0x0100=256), drum(0x0200=512),
+    //   bass(0x0300=768), lead(0x0400=1024) ranges.
+    // No changes needed to sendParameter encoding.
+
   }
   

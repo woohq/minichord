@@ -1,0 +1,9 @@
+{
+  "name": "Classic Kit",
+  "type": "drum",
+  "description": "Standard acoustic-style drum kit with punchy kick, crisp snare, and tight hi-hats. Versatile starting point for most genres.",
+  "tags": ["acoustic", "classic", "versatile", "standard"],
+  "prompt": "",
+  "history": [],
+  "parameters": "0,200,50,300,1000,50,80,60,500,800,0,0,0,0,0,0,2,200,80,150,3000,30,80,100,80,5000,0,0,0,0,0,0,90,30,250,8000,20,70,0,0,0,0,0,0,0,0,0,0,0,150,200,2000,40,75,0,0,0,0,0,0,0,0,0,0,0,50,200,0,0,0,0,0,0,0,0,0,0,0,0,0,0,30,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,100,12,0"
+}
