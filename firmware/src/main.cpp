@@ -126,11 +126,6 @@ void processMIDI() {
 void setup() {
     Serial.begin(9600);
     Serial.println("Initialising audio parameters");
-
-    // Create pool voice AudioConnections (placement new, driven by POOL_VOICE_COUNT).
-    // Must happen before AudioMemory() so the audio library sees all connections.
-    audio_graph_init_pool_connections();
-
     AudioMemory(1000);
 
     // Initialize subsystems
@@ -347,35 +342,28 @@ void loop() {
 
     // Feed inputs to mode manager for gesture detection & state machine
     {
-        static bool prev_rhythm = false;
-        bool rhythm_pressed = input_handler.is_rhythm_pressed();
-        bool rhythm_was_pressed = prev_rhythm;
+        bool rhythm_pressed     = input_handler.is_rhythm_pressed();
+        bool rhythm_was_pressed = (input_handler.get_rhythm_transition() != 2) && rhythm_pressed;
+        // rhythm_was_pressed: true if held (not a fresh press this frame)
+        // More precisely: rhythm was already pressed last frame if currently pressed
+        // but no rising-edge transition this frame.
         bool sharp_held    = input_handler.is_sharp_held();
         bool up_held       = input_handler.is_up_pressed();
         bool down_held     = input_handler.is_down_pressed();
         bool up_down_held  = input_handler.is_up_down_held();
-        // Detect if any note button or harp segment was just pressed this frame
-        bool any_note = false;
-        for (uint8_t i = 1; i <= 21; i++) {
-            if (input_handler.get_button_transition(i) == 2) { any_note = true; break; }
-        }
-        if (!any_note) {
-            for (uint8_t i = 0; i < 12; i++) {
-                if (input_handler.get_harp_transition(i) == 2) { any_note = true; break; }
-            }
-        }
+        bool any_note      = false;  // TODO: wire to actual note activity detection
 
         mode_manager.process_inputs(rhythm_pressed, rhythm_was_pressed,
                                     sharp_held,
                                     up_held, down_held, up_down_held,
                                     any_note);
-        prev_rhythm = rhythm_pressed;
     }
 
-    // NOTE: chord_engine.handle_hold_button() is NOT called here.
-    // The mode_manager handles the rhythm button gestures (long-press = arp/pattern toggle,
-    // sharp+tap = standby, etc.) and fires callbacks. The on_pattern_toggle callback
-    // at line 181 calls chord_engine.handle_hold_button() for synth mode.
+    // Handle hold button (rhythm/continuous mode) — only for synth mode
+    // Other modes handle pattern/arp toggle via mode_manager callbacks
+    if (mode_manager.get_current_mode() == Mode::SYNTH) {
+        chord_engine.handle_hold_button();
+    }
 
     // Handle preset changes
     {
@@ -475,12 +463,4 @@ void loop() {
 
     // Flush MIDI output queue
     midi_output::flush();
-
-    // Periodic audio memory & CPU profiling
-    static uint32_t last_profile = 0;
-    if (millis() - last_profile > 5000) {
-        Serial.print("AudioMemory max: "); Serial.println(AudioMemoryUsageMax());
-        Serial.print("CPU max: "); Serial.println(AudioProcessorUsageMax());
-        last_profile = millis();
-    }
 }

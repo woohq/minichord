@@ -9,20 +9,9 @@
 static LittleFS_Program loop_fs;
 static bool loop_fs_ready = false;
 
-// Large buffers in DMAMEM (OCRAM/RAM2) to save DTCM
-// LoopLayer: 8 layers × ~2KB snapshots each ≈ 16KB
-// LoopEvent pool: 2048 × 10 bytes ≈ 20KB
-// Total: ~36KB moved from RAM1 to RAM2
-DMAMEM static LoopLayer dmamem_layers[MAX_LOOP_LAYERS];
-DMAMEM static LoopEvent dmamem_event_pool[MAX_LOOP_EVENTS];
-
 void LoopRecorder::init(VoicePool* pool, PresetManager* preset_mgr) {
     voice_pool_ = pool;
     preset_mgr_ = preset_mgr;
-
-    // Point to DMAMEM-allocated storage
-    layers_ = dmamem_layers;
-    event_pool_ = dmamem_event_pool;
 
     // Initialize layer pointers
     for (uint8_t i = 0; i < MAX_LOOP_LAYERS; i++) {
@@ -35,7 +24,7 @@ void LoopRecorder::init(VoicePool* pool, PresetManager* preset_mgr) {
     }
 
     // Zero event pool
-    memset(event_pool_, 0, MAX_LOOP_EVENTS * sizeof(LoopEvent));
+    memset(event_pool_, 0, sizeof(event_pool_));
     memset(playback_cursors_, 0, sizeof(playback_cursors_));
 
     // Mount filesystem for loop storage

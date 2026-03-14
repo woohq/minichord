@@ -22,20 +22,19 @@ static const int8_t waveform_lut[12] = {
 void VoicePool::init() {
     audio_graph_init_voices();
 
-    // Set default gains on mixer tree (sizes derived from POOL_VOICE_COUNT)
-    for (uint8_t i = 0; i < POOL_SUB_MIX_COUNT; i++) {
+    // Set default gains on mixer tree
+    for (uint8_t i = 0; i < 8; i++) {
         for (uint8_t ch = 0; ch < 4; ch++) {
             pool_sub_mix[i].gain(ch, 0.25f);  // 4 voices per sub_mix
         }
     }
-    for (uint8_t i = 0; i < POOL_MID_MIX_COUNT; i++) {
+    for (uint8_t i = 0; i < 2; i++) {
         for (uint8_t ch = 0; ch < 4; ch++) {
             pool_mid_mix[i].gain(ch, 0.25f);  // 4 sub_mixes per mid_mix
         }
     }
-    for (uint8_t i = 0; i < POOL_MID_MIX_COUNT; i++) {
-        pool_final_mix.gain(i, 1.0f);
-    }
+    pool_final_mix.gain(0, 1.0f);
+    pool_final_mix.gain(1, 1.0f);
 
     // Initialize per-voice defaults
     for (uint8_t i = 0; i < POOL_VOICE_COUNT; i++) {

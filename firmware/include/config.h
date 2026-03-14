@@ -41,7 +41,7 @@ constexpr int VERSION_ID = 8;
 #define CAP_SDL_PIN 19
 
 // ---- Voice Pool & Architecture Constants ----
-constexpr uint8_t POOL_VOICE_COUNT = 24;  // reduced from 32 to fit DTCM; scale up after optimizing
+constexpr uint8_t POOL_VOICE_COUNT = 32;
 constexpr uint8_t HARP_VOICE_COUNT = 12;
 constexpr uint8_t MAX_LOOP_LAYERS = 8;
 constexpr uint8_t MAX_PRESETS_PER_MODE = 12;

@@ -91,13 +91,12 @@ public:
     const LoopEvent* get_events() const { return event_pool_; }
 
 private:
-    // ---- Layer storage (in DMAMEM/OCRAM to save DTCM) ----
-    // Actual storage declared as DMAMEM in loop_recorder.cpp
-    LoopLayer* layers_;
+    // ---- Layer storage ----
+    LoopLayer layers_[MAX_LOOP_LAYERS];
     uint8_t layer_count_ = 0;
 
-    // ---- Event buffer — shared across all layers (in DMAMEM/OCRAM) ----
-    LoopEvent* event_pool_;
+    // ---- Event buffer — shared across all layers ----
+    LoopEvent event_pool_[MAX_LOOP_EVENTS];
     uint16_t next_free_event_ = 0;
 
     // ---- Recording state ----
